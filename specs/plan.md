@@ -217,3 +217,177 @@ Add a dedicated Stock page at `/stock`:
 - Validate the entire stock addition before mutation. Failed additions must not partially update state or local storage.
 - `addStock` accepts an item as a string by contract, so runtime validation against `ITEMS` is required even if the UI uses a fixed selector.
 - Package quantities and the atomic stock-reduction guard are used by Feature 3; verify them through distribution tests rather than adding new public API solely for tests.
+
+# Plan: Feature 3 — Distribution Day
+
+- Spec: specs/spec.md (Feature 3 section, rules F3-R16–F3-R21)
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Implement the existing `distribute(cnic, date)` method without changing its signature. Validate the date as `YYYY-MM-DD`, find the registered family, confirm its current status is eligible, and check its prior successful distributions for the same `YYYY-MM` from the volunteer-entered date. Determine the Small or Large package from family size, then check and reduce all required stock atomically with the private reduction helper from Feature 2. A failed check must not change stock, distribution history, or slip numbering.
+
+For a successful distribution, create the next six-digit slip number, reduce stock, and record the entered date, family identity and area, slip, and package. Persist this history with the existing desk snapshot so month limits, reports, and sequential slip numbers survive reloads. Add a separate `/distribution` page with shared navigation; use the existing storage helper and render CNICs masked wherever they appear.
+
+Use the entered date's `YYYY-MM` to enforce one successful distribution per family per month. Do not convert the date-only value through a time zone. Slips start at `000001`, increment sequentially, and continue from saved data without resetting. Write tests before implementing the rules and UI.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | Implement `distribute`, date/family/status/month validation, package selection, atomic stock reduction, slip assignment, and distribution history. Preserve the existing public method signature. |
+| lib/desk-storage.ts | changed | Extend the saved desk type to include distribution history while continuing to load existing family/stock/slip data. |
+| app/layout.tsx | changed | Add navigation to Distribution alongside Families and Stock. |
+| app/distribution/page.tsx | new | Provide the Distribution page shell. |
+| app/components/distribution-panel.tsx | new | Let volunteers request ration by CNIC, show clear success/refusal messages and the slip number, and persist successful distributions using the shared desk snapshot. |
+| app/globals.css | changed | Style the distribution form, receipt/slip result, and status messages using existing patterns. |
+| tests/04-distribution.test.ts | new | Test eligibility, CNIC lookup, date/month limits, package selection, atomic stock reduction, and slip numbering/persistence. |
+| tests/setup.test.ts | unchanged | Keep the setup test unchanged. |
+
+## 3. Data
+Extend the saved desk state with distribution records while preserving the existing `families`, `stock`, and `slips` fields:
+
+```
+{
+  version: 1,
+  families: [...],
+  stock: { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 },
+  slips: ["000001"],
+  distributions: [
+    {
+      cnic: "42101-1234567-1",
+      area: "Orangi",
+      date: "2026-12-14",
+      slip: "000001",
+      package: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 }
+    }
+  ]
+}
+```
+
+- Add a typed internal distribution record and validate it when loading saved data. Older saved snapshots without `distributions` load with an empty history.
+- Record only successful distributions. Store the entered date, family CNIC and area, slip number, and exact package quantities; keep full CNIC only in business data and mask it in user-visible output.
+- Keep slip strings in their existing array and append the same number to the distribution record. Generate the next slip from the highest valid saved slip number plus one, padded to six digits, so numbering continues after reload and never resets.
+- Use the entered date's `YYYY-MM` portion for the monthly duplicate check and for later report aggregation.
+
+## 4. Functions
+Keep the existing exported names, inputs, and outputs in `lib/ration-desk.ts`.
+
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `distribute(cnic, date)` | CNIC and date string `YYYY-MM-DD` | Existing `Result<{ slip: string; package: Record<Item, number> }>` | F3-R16–F3-R21 |
+| private package mapping | Member count | Small package for 1–4, Large for 5+ | F2-R13, F3-R19 |
+| private stock-reduction helper | Required package quantities | Success after reducing all quantities, or failure with no stock mutation | F2-R15, F3-R19, F3-R20 |
+| private slip-number helper | Saved slip history | Next sequential, six-digit-padded string | F3-R21 |
+
+- Validate before changing state: valid date, registered family, eligible status, no successful distribution for the same CNIC and month, and enough stock for every item.
+- If several items are short, include every insufficient item in the clear error; do not reduce any stock.
+- Call the stock-reduction helper only after all refusal checks pass. Add distribution history and slip number only after successful reduction.
+- Reject malformed or impossible calendar dates rather than recording a distribution in an invalid month.
+
+## 5. Screens
+Add a Distribution page at `/distribution`:
+- Provide a CNIC lookup/request form and a button to request ration.
+- On refusal, show a clear reason. For stock shortages, identify every insufficient item; do not show a slip number or update saved state.
+- On success, show the assigned slip number and package quantities, refresh any displayed stock, and save the complete updated desk snapshot.
+- Mask CNICs in confirmations, history, and other visible results.
+- Add navigation among Families, Stock, and Distribution.
+
+## 6. Test plan
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| eligible registered family receives the Small package | F3-R16-a, F3-R19-a | tests/04-distribution.test.ts |
+| family of 5 receives the Large package | F3-R19-b, F3-R20-b | tests/04-distribution.test.ts |
+| review and not-eligible families are refused with no changes | F3-R16-a | tests/04-distribution.test.ts |
+| unregistered CNIC is refused with no changes | F3-R17-a | tests/04-distribution.test.ts |
+| repeat request in the same month is refused and the following month is allowed | F3-R18-a, F3-R18-b | tests/04-distribution.test.ts |
+| malformed or impossible date is rejected without changing state | F3-R18 date format | tests/04-distribution.test.ts |
+| one or multiple insufficient items refuse the whole package atomically | F3-R19-a, F3-R19-b | tests/04-distribution.test.ts |
+| successful distribution subtracts every exact package quantity | F3-R20-a, F3-R20-b | tests/04-distribution.test.ts |
+| first slip is 000001 and the next slip increments | F3-R21-a, F3-R21-b | tests/04-distribution.test.ts |
+| slip sequence continues after saving and reloading | F3-R21-c | tests/04-distribution.test.ts |
+| any failed request leaves stock, history, and slip sequence unchanged | F3 edge cases | tests/04-distribution.test.ts |
+
+## 7. Risks
+- The current saved shape has only slip strings; monthly reports also need distribution dates, areas, and package quantities. Add validated history while preserving old snapshots and the existing public API.
+- Slip numbering must use saved history and never reset. Do not derive it from a monthly count.
+- A distribution must check every refusal condition before changing stock; partial stock reduction or a recorded slip on failure would violate the spec.
+- The entered date is date-only; avoid UTC/local-time conversions that could move a distribution to a different month.
+- Full CNICs are needed for internal lookup and reporting, but must be masked in every user-visible result.
+
+# Plan: Feature 4 — Monthly Report
+
+- Spec: specs/spec.md (Feature 4 section, rules F4-R22–F4-R26)
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Implement the existing `getMonthlyReport(month)` method by aggregating successful distribution records from Feature 3 whose date begins with the requested `YYYY-MM`. Initialize every area count and item usage to zero before aggregation, so zero-activity areas and items remain present. Count served families from successful distributions and sum the package quantities recorded for each distribution.
+
+For `notServed`, use currently eligible family records with no successful distribution in the selected month, matching the client's answer. Keep the report's existing public type and order family CNICs by registration order. Add a separate `/reports` page with a month selector, report tables, and a CSV download. Generate CSV from report data with a small pure serializer, escape CSV cells correctly, and mask CNICs in the report UI and CSV.
+
+Write focused tests for report aggregation and CSV content before adding the UI. Do not change the setup test.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | Implement `getMonthlyReport` from successful distribution history; preserve its existing return shape and include every area and item. |
+| lib/report-csv.ts | new | Convert a monthly report into CSV rows, escape commas, quotes, and line breaks, and mask not-served CNICs for export. |
+| app/layout.tsx | changed | Add navigation to Reports. |
+| app/reports/page.tsx | new | Provide the Reports page shell. |
+| app/components/report-panel.tsx | new | Select a month, display all report sections, and download the selected report as CSV. |
+| app/globals.css | changed | Style report summaries, area/item tables, not-served list, and download action. |
+| tests/05-monthly-report.test.ts | new | Test report totals, every area/item including zeros, month filtering, stock-use totals, and not-served families. |
+| tests/06-report-csv.test.ts | new | Test CSV content, zero values, masked identifiers, and correct escaping of CSV special characters. |
+| lib/desk-storage.ts | unchanged | Continue reading and writing the shared desk snapshot. |
+| tests/setup.test.ts | unchanged | Keep the setup test unchanged. |
+
+## 3. Data
+Use existing family and distribution records; do not save a separate report snapshot:
+
+- The selected month uses `YYYY-MM` and matches the first seven characters of each successful distribution's entered date.
+- `familiesServed` is the number of successful distribution records for that month.
+- `byArea` always contains all `AREAS`, initialized to zero, then incremented for each matching distribution.
+- `stockUsed` always contains all `ITEMS`, initialized to zero, then sums the package quantities in matching distribution records.
+- `notServed` contains currently eligible registered families without a successful distribution in that month, in family registration order, as required by the existing `MonthlyReport` type.
+- The CSV is generated from `MonthlyReport`; do not store a separate CSV or report snapshot.
+
+## 4. Functions
+Preserve the existing `RationDesk` and `MonthlyReport` public shapes.
+
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `getMonthlyReport(month)` | Month string `YYYY-MM` | Existing `MonthlyReport` with total, every area, every item, and not-served CNICs | F4-R22–F4-R25 |
+| `createMonthlyReportCsv(report)` | A `MonthlyReport` | CSV string with summary, area counts, item usage, and not-served identifiers | F4-R26 |
+| `maskCnic(cnic)` | CNIC string | Masked CNIC for visible report and CSV output | R9 |
+
+- Initialize all area and item values before aggregation, so no-data reports return zeroes rather than missing keys.
+- Include only successful distributions; refused requests do not affect counts or stock usage.
+- Determine not-served families by checking current family status and absence of a successful distribution in the selected month; preserve registration order.
+- Escape each CSV field by quoting values that contain commas, quotes, or line breaks and doubling embedded quotes.
+
+## 5. Screens
+Add a Reports page at `/reports`:
+- Let the user select a month and view the total families served.
+- Show counts for all five areas and quantities used for all five items, including zero values.
+- Show the not-served list using masked CNICs; do not render a full CNIC on screen.
+- Provide a download action that creates a CSV for the selected month, including every report section and masked family identifiers.
+- Add navigation among Families, Stock, Distribution, and Reports.
+- If there is no activity in the selected month, show zero counts and quantities and an empty not-served list.
+
+## 6. Test plan
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| count successful distributions in the selected month | F4-R22-a | tests/05-monthly-report.test.ts |
+| include all areas and show zero for areas without service | F4-R23-a | tests/05-monthly-report.test.ts |
+| sum package quantities used in the selected month | F4-R24-a | tests/05-monthly-report.test.ts |
+| list current-eligible families without service in registration order | F4-R25-a | tests/05-monthly-report.test.ts |
+| exclude failed distributions and other months | F4 edge cases | tests/05-monthly-report.test.ts |
+| zero-activity report contains all areas and items with zero values | F4 edge cases | tests/05-monthly-report.test.ts |
+| CSV contains total, all areas/items, and not-served identifiers | F4-R26-a | tests/06-report-csv.test.ts |
+| CSV masks CNICs and correctly escapes special characters | R9, CSV serialization | tests/06-report-csv.test.ts |
+
+## 7. Risks
+- Report correctness depends on Feature 3 saving a successful distribution's date, area, and exact package quantities. Complete the distribution-history contract first.
+- The client answered that not-served families are based on current eligibility status. Do not create a historical eligibility snapshot unless the spec changes.
+- Preserve the existing `MonthlyReport` output shape because the rules file is a tested contract.
+- CSV output must contain all report information while preserving zero values and masking CNICs; test generated content rather than only testing that a download button exists.

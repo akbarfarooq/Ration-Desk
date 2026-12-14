@@ -227,17 +227,12 @@ Volunteers need to issue the right monthly ration package to registered families
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| Which date determines the distribution month: the date entered by the volunteer or the current date? Should the desk use Karachi local time? |
-
- Answer: The date entered by the volunteer determines the distribution month. The desk should use Karachi local time.
-
-| What format should the slip number use, and should numbering reset each month or continue? | 
-
-answer: The slip number format should be used  "XXXXXX" is a sequential number starting from 000001 and it never resets. 
- |
+| Which date determines the distribution month: the date entered by the volunteer or the current date? Should the desk use Karachi local time? | Use the date entered by the volunteer. It is a date-only value in `YYYY-MM-DD` format; use its `YYYY-MM` portion without time-zone conversion. |
+| What format should the slip number use, and should numbering reset each month or continue? | Use a six-digit sequential number starting at `000001`; it never resets. |
 
 ## 8. Change log
 - v1 (2026-12-14): Drafted Feature 03 from client brief rules R16-R21; recorded the distribution date and slip-number details as open questions.
+- v2 (2026-12-14): Recorded the client's decisions for distribution date handling and continuous six-digit slip numbering.
 
 # Spec: 04 Monthly Report
 
@@ -261,14 +256,14 @@ Volunteers and supervisors need a reliable summary of the welfare desk's work fo
 - F4-R22: For a selected calendar month, show the number of families who successfully received ration.
 - F4-R23: Show the number of served families in each of Naya Nazimabad, Orangi, Korangi, Lyari, and Malir. Include every area even when its count is zero.
 - F4-R24: For the selected month, show the total quantity used for each of flour, rice, sugar, oil, and daal.
-- F4-R25: List eligible families who did not receive ration in the selected month. Which families are considered to belong in that month's report needs client confirmation.
+- F4-R25: List registered families whose current status is eligible and who did not receive ration in the selected month.
 - F4-R26: Allow the selected month's report to be downloaded as a CSV file containing the report information.
 
 ## 4. Acceptance criteria
 - F4-R22-a: Given 3 successful distributions in the selected month, when the report is generated, then it shows 3 families served.
 - F4-R23-a: Given no family from Malir and 2 families from Lyari were served, when the report is generated, then it shows Malir: 0 and Lyari: 2, and also shows a count for Naya Nazimabad, Orangi, and Korangi.
 - F4-R24-a: Given two Small packages were distributed in the selected month, when the report is generated, then it shows 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal used.
-- F4-R25-a: Given an eligible family within the client-confirmed report population has no successful distribution in the selected month, when the report is generated, then that family appears in the not-served list. The report population rule is pending client confirmation.
+- F4-R25-a: Given a registered family whose current status is eligible and who has no successful distribution in the selected month, when the report is generated, then that family appears in the not-served list.
 - F4-R26-a: Given a monthly report has been generated, when the volunteer downloads it as CSV, then it contains the total served count, counts for all five areas including zero counts, usage for all five stock items, and the not-served family list.
 
 ## 5. Edge cases
@@ -283,17 +278,13 @@ Volunteers and supervisors need a reliable summary of the welfare desk's work fo
 - Registering families, adding stock, or distributing ration.
 - Editing or deleting family records.
 - SMS or WhatsApp messages and printing.
-- Deciding which registration dates or eligibility snapshots count for the selected month; this needs client confirmation.
+- Historical eligibility snapshots for families.
 
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| For a report of a past month, should the not-served list include only families registered by the end of that month, or another group? Should eligibility be based on their status at registration or their current status? | 
-
-Answered: list include only eligible family registration based on their current status
-|
-
-
+| For a report of a past month, should the not-served list use eligibility at registration or each family's current status? | Include registered families based on their current status; only families currently marked eligible belong in the list. |
 
 ## 8. Change log
 - v1 (2026-12-14): Drafted Feature 04 from client brief rules R22-R26; recorded the not-served report population as an open question.
+- v2 (2026-12-14): Recorded that the not-served list uses each registered family's current eligibility status.
