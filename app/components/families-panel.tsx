@@ -76,7 +76,7 @@ export default function FamiliesPanel() {
   return (
     <section className="panel">
       <h2>Register a family</h2>
-      <form onSubmit={handleSubmit}>
+      <form className="form-grid" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="name">Head of family</label>
           <input id="name" value={name} onChange={(event) => setName(event.target.value)} />
@@ -147,18 +147,37 @@ export default function FamiliesPanel() {
 
       <h2>Registered families</h2>
       {families.length === 0 ? (
-        <p>No families registered yet.</p>
+        <p className="empty">No families registered yet. The register opens with the first name.</p>
       ) : (
         <ul className="families">
           {families.map((family) => (
             <li key={family.cnic}>
-              <strong>{family.name}</strong>
-              <span>CNIC: {maskCnic(family.cnic)}</span>
-              <span>Phone: {family.phone}</span>
-              <span>Area: {family.area}</span>
-              <span>Members: {family.members}</span>
-              <span>Income: Rs {family.income}</span>
-              <span className={`status ${family.status}`}>{statusText(family.status)}</span>
+              <div className="record-head">
+                <strong className="record-name">{family.name}</strong>
+                <span className={`status ${family.status}`}>{statusText(family.status)}</span>
+              </div>
+              <dl className="record-grid">
+                <div>
+                  <dt>CNIC</dt>
+                  <dd className="mono">{maskCnic(family.cnic)}</dd>
+                </div>
+                <div>
+                  <dt>Phone</dt>
+                  <dd className="mono">{family.phone}</dd>
+                </div>
+                <div>
+                  <dt>Area</dt>
+                  <dd>{family.area}</dd>
+                </div>
+                <div>
+                  <dt>Members</dt>
+                  <dd className="mono">{family.members}</dd>
+                </div>
+                <div>
+                  <dt>Income</dt>
+                  <dd className="mono">Rs {family.income}</dd>
+                </div>
+              </dl>
             </li>
           ))}
         </ul>

@@ -83,9 +83,13 @@ export default function DistributionPanel() {
         </div>
 
         {family !== undefined && (
-          <p className={`status ${family.status}`}>
-            {family.name} — {family.area}, {family.members} members. {statusText(family.status)}
-          </p>
+          <div className="preview">
+            <p className="record-name">{family.name}</p>
+            <p className="preview-meta">
+              {family.area} · {family.members} members
+            </p>
+            <p className={`status ${family.status}`}>{statusText(family.status)}</p>
+          </div>
         )}
 
         <div className="field">
@@ -107,13 +111,18 @@ export default function DistributionPanel() {
 
       {done !== null && (
         <div className="slip">
-          <h2>Slip {done.slip}</h2>
-          <p>Masked CNIC: {maskCnic(done.cnic)}</p>
+          <h2>Ration slip</h2>
+          <span className="slip-number">{done.slip}</span>
+          <p>
+            Masked CNIC: <span className="mono">{maskCnic(done.cnic)}</span>
+          </p>
           <ul className="stock-list">
             {ITEMS.map((item) => (
               <li key={item}>
                 <strong>{item}</strong>
-                <span>{done.package[item]} {UNITS[item]}</span>
+                <span className="mono">
+                  {done.package[item]} {UNITS[item]}
+                </span>
               </li>
             ))}
           </ul>

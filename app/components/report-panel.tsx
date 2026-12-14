@@ -74,46 +74,53 @@ export default function ReportPanel() {
       {report !== null && (
         <>
           <p className="report-total">
-            Families served in {month}: <strong>{report.familiesServed}</strong>
+            <span>Families served in {month}</span>
+            <strong>{report.familiesServed}</strong>
           </p>
 
           <h2>Families by area</h2>
-          <table className="report-table">
-            <thead>
-              <tr><th>Area</th><th>Families served</th></tr>
-            </thead>
-            <tbody>
-              {AREAS.map((area) => (
-                <tr key={area}>
-                  <td>{area}</td>
-                  <td>{report.byArea[area]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="report-table">
+              <thead>
+                <tr><th>Area</th><th>Families served</th></tr>
+              </thead>
+              <tbody>
+                {AREAS.map((area) => (
+                  <tr key={area}>
+                    <td>{area}</td>
+                    <td>{report.byArea[area]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <h2>Stock used</h2>
-          <table className="report-table">
-            <thead>
-              <tr><th>Item</th><th>Quantity used</th></tr>
-            </thead>
-            <tbody>
-              {ITEMS.map((item) => (
-                <tr key={item}>
-                  <td>{item}</td>
-                  <td>{report.stockUsed[item]} {UNITS[item]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="report-table">
+              <thead>
+                <tr><th>Item</th><th>Quantity used</th></tr>
+              </thead>
+              <tbody>
+                {ITEMS.map((item) => (
+                  <tr key={item}>
+                    <td>{item}</td>
+                    <td>{report.stockUsed[item]} {UNITS[item]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <h2>Eligible families not served</h2>
           {report.notServed.length === 0 ? (
-            <p>Every eligible family was served this month.</p>
+            <p className="empty">Every eligible family was served this month.</p>
           ) : (
             <ul className="families">
               {report.notServed.map((cnic) => (
-                <li key={cnic}><span>CNIC: {maskCnic(cnic)}</span></li>
+                <li key={cnic}>
+                  <span className="record-name mono">{maskCnic(cnic)}</span>
+                </li>
               ))}
             </ul>
           )}

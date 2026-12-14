@@ -60,8 +60,10 @@ export default function StockPanel() {
       <ul className="stock-list">
         {ITEMS.map((name) => (
           <li key={name}>
-            <strong>{name}</strong>
-            <span>{stock[name]} {UNITS[name]}</span>
+            <strong className="record-name">{name}</strong>
+            <span className="stock-amount">
+              {stock[name]} <small>{UNITS[name]}</small>
+            </span>
             {lowItems.includes(name) && (
               <span className="warning">
                 Low stock — below {LOW_AMOUNTS[name]} {UNITS[name]} needed for a Large package

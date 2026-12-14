@@ -1,0 +1,73 @@
+/* Hallmark · genre: editorial · macrostructure: Workbench · theme: Almanac
+ * nav: N6 masthead · footer: Ft1 colophon · enrichment: none (typography only)
+ * palette: warm paper (hue 80) · accent pine-teal (hue 178) · no pure black or white
+ */
+
+:root {
+  /* Paper and ink */
+  --color-paper: oklch(97.2% 0.010 85);
+  --color-paper-2: oklch(94.2% 0.014 82);
+  --color-paper-3: oklch(90.5% 0.016 79);
+  --color-ink: oklch(21% 0.014 60);
+  --color-muted: oklch(43% 0.012 70);
+
+  /* Rules and neutrals */
+  --color-rule: oklch(84% 0.012 80);
+  --color-rule-strong: oklch(66% 0.014 78);
+  --color-neutral: oklch(56% 0.010 75);
+
+  /* Accent */
+  --color-accent: oklch(42% 0.093 178);
+  --color-accent-soft: oklch(93% 0.030 178);
+  --color-focus: oklch(52% 0.130 190);
+
+  /* Status */
+  --color-ok: oklch(43% 0.100 155);
+  --color-ok-soft: oklch(94% 0.035 155);
+  --color-warn: oklch(45% 0.100 70);
+  --color-warn-soft: oklch(95% 0.045 85);
+  --color-bad: oklch(45% 0.150 27);
+  --color-bad-soft: oklch(95% 0.030 30);
+
+  /* Type */
+  --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2rem, 1.4rem + 2.2vw, 2.75rem);
+
+  /* Space — 4pt base, nine steps */
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 150ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Shape */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-whisper: 0 1px 2px oklch(20% 0.01 80 / 0.06);
+
+  /* Layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-sticky: 200;
+}
