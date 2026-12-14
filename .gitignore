@@ -16,3 +16,7 @@ next-env.d.ts
 coverage/
 npm-debug.log*
 .DS_Store
+
+
+specs/_example-library-loans/
+specs/_templates/
