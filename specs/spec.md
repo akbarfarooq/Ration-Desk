@@ -102,3 +102,59 @@ Volunteers register families at the desk instead of writing them in a paper regi
 ## 8. Change log
 - v1 (2026-12-14): first version, covering Feature 1 (Families).
 - v2 (2026-12-14): input behaviour added — phone digits only with an 11-digit limit, members dropdown 1–20, automatic CNIC dashes after 5 and 12 digits.
+
+# Spec: 02 Stock
+
+- Feature: 02 Stock (Feature 2 of 4)
+- Status: Draft
+<!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+
+> A spec says WHAT and WHY. Do not write code, file names or libraries here.
+
+## 1. Goal
+Volunteers need to know how much ration is available and record supplies when they arrive. The app must show stock in the right units, help volunteers notice low supplies, and prevent stock quantities from going below zero.
+
+## 2. User stories
+- As a volunteer, I want to see the current quantity of each ration item, so that I know what is available at the desk.
+- As a volunteer, I want to record received stock, so that the stock count stays up to date.
+- As a volunteer, I want a warning when an item is running low, so that we can notice shortages before distribution.
+- As a volunteer, I want to know the package quantities for small and large families, so that the correct ration can be prepared.
+
+## 3. Rules
+- R11: Track flour in kilograms, rice in kilograms, sugar in kilograms, oil in litres, and daal in kilograms. The starting quantity for each item is zero.
+- R12: A volunteer may add stock only for one of the five tracked items, and the added quantity must be a whole number greater than zero.
+- R13: The package for a family of 1 to 4 members contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal. The package for a family of 5 or more contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
+- R14: Show a warning when an item's stock is running low. The brief does not define the low-stock threshold, so the client must specify it before this behavior can be finalized.
+- R15: Stock quantities must never be negative. A stock-reducing operation that would make any item's quantity negative must be refused without changing stock.
+
+## 4. Acceptance criteria
+- R11-a: Given a new desk, when stock is viewed, then flour is 0 kg, rice is 0 kg, sugar is 0 kg, oil is 0 litres, and daal is 0 kg.
+- R12-a: Given flour has 0 kg, when a volunteer adds 5 kg, then flour has 5 kg and the other item quantities remain unchanged.
+- R12-b: Given a valid item, when a volunteer attempts to add 0, a negative quantity, or a fractional quantity, then the addition is refused and no stock quantity changes.
+- R12-c: Given an item name that is not flour, rice, sugar, oil, or daal, when a volunteer attempts to add stock, then the addition is refused and all stock quantities remain unchanged.
+- R13-a: Given a family of 4 members, when the required package is determined, then it contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal.
+- R13-b: Given a family of 5 members, when the required package is determined, then it contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
+- R14-a: Given an item's stock reaches the client-approved low-stock threshold, when stock is viewed, then a warning is shown for that item. This criterion remains pending until the client defines the threshold and whether the warning applies at or below it.
+- R15-a: Given an item has 2 units in stock, when an operation would use 3 units, then the operation is refused and that item's stock remains 2; no other item's stock changes. The distribution rules for this operation are specified in Feature 03.
+
+## 5. Edge cases
+- Every tracked item must be shown even when its stock is zero.
+- Quantities for different items must remain independent; adding flour must not change rice, sugar, oil, or daal.
+- The package boundary is exact: 4 members receive the Small package, and 5 members receive the Large package.
+- An invalid item or quantity must not partially change the stock record.
+- A stock-reducing operation must check all required items before changing any quantity; it must not leave some items reduced if another item is insufficient.
+- Low-stock warnings must identify which item is low. The threshold behavior remains subject to client confirmation.
+
+## 6. Not included
+- Registering or editing family details (Feature 01).
+- Issuing ration, checking whether a family has already received a package, or creating slip numbers (Feature 03).
+- Monthly usage reports or CSV downloads (Feature 04).
+- Choosing low-stock threshold values before the client confirms them.
+
+## 7. Questions and client answers
+| Question | Client's answer |
+|---|---|
+| What quantity should trigger a low-stock warning for each item? Should the thresholds differ by item, and should the warning show when stock is at the threshold or only below it? | Pending |
+
+## 8. Change log
+- v1 (2026-12-14): Drafted Feature 02 from client brief rules R11-R15; recorded the low-stock threshold as an open question.
