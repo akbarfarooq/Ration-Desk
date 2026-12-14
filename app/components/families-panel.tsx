@@ -11,6 +11,7 @@ import {
   type Status,
 } from "@/lib/ration-desk";
 import { loadSavedDesk, saveDesk } from "@/lib/desk-storage";
+import { formatCnicInput, formatPhoneInput, MEMBER_CHOICES } from "@/lib/input-format";
 
 type Notice = { kind: "ok" | "error"; text: string };
 
@@ -28,7 +29,7 @@ export default function FamiliesPanel() {
   const [cnic, setCnic] = useState("");
   const [phone, setPhone] = useState("");
   const [area, setArea] = useState<string>(AREAS[0]);
-  const [members, setMembers] = useState("");
+  const [members, setMembers] = useState(String(MEMBER_CHOICES[0]));
   const [income, setIncome] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [families, setFamilies] = useState<Family[]>([]);
@@ -68,7 +69,7 @@ export default function FamiliesPanel() {
     setCnic("");
     setPhone("");
     setArea(AREAS[0]);
-    setMembers("");
+    setMembers(String(MEMBER_CHOICES[0]));
     setIncome("");
   }
 
@@ -82,13 +83,27 @@ export default function FamiliesPanel() {
         </div>
 
         <div className="field">
-          <label htmlFor="cnic">CNIC (5 digits - 7 digits - 1 digit)</label>
-          <input id="cnic" value={cnic} onChange={(event) => setCnic(event.target.value)} />
+          <label htmlFor="cnic">CNIC (5 digits - 7 digits - 1 digit, dashes added automatically)</label>
+          <input
+            id="cnic"
+            type="text"
+            inputMode="numeric"
+            maxLength={15}
+            value={cnic}
+            onChange={(event) => setCnic(formatCnicInput(event.target.value))}
+          />
         </div>
 
         <div className="field">
-          <label htmlFor="phone">Phone (03001234567)</label>
-          <input id="phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <label htmlFor="phone">Phone (11 digits, no dashes)</label>
+          <input
+            id="phone"
+            type="text"
+            inputMode="numeric"
+            maxLength={11}
+            value={phone}
+            onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
+          />
         </div>
 
         <div className="field">
@@ -102,12 +117,15 @@ export default function FamiliesPanel() {
 
         <div className="field">
           <label htmlFor="members">Family members</label>
-          <input
+          <select
             id="members"
-            type="number"
             value={members}
             onChange={(event) => setMembers(event.target.value)}
-          />
+          >
+            {MEMBER_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>{choice}</option>
+            ))}
+          </select>
         </div>
 
         <div className="field">

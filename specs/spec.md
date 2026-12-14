@@ -1,7 +1,7 @@
 # Spec: Ration Desk
 
 - Feature: 01 Families (Feature 1 of 4)
-- Status: Checked
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 <!-- This file holds all features. Features 2 to 4 will be appended below after Feature 1 is checked. -->
 
