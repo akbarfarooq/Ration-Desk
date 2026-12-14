@@ -169,3 +169,131 @@ Volunteers need to know how much ration is available and record supplies when th
 - v1 (2026-12-14): Drafted Feature 02 from client brief rules R11-R15; recorded the low-stock threshold as an open question.
 - v2 (2026-12-14): Clarified that low-stock warnings are based on the requested family package; any shortage refuses the full distribution without changing stock.
 - v3 (2026-12-14): Resolved review questions — prefixed rule IDs with F2-, defined low stock as below the Large-package amount, limited Feature 2 to stock tracking and warning helpers, and added a guarded reduction helper for the never-negative rule.
+
+# Spec: 03 Distribution Day
+
+- Feature: 03 Distribution Day (Feature 3 of 4)
+- Status: Checked
+<!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+
+> A spec says WHAT and WHY. Do not write code, file names or libraries here.
+
+## 1. Goal
+Volunteers need to issue the right monthly ration package to registered families who qualify. The app must prevent repeat collections, refuse ineligible or unregistered families, and protect stock by refusing a package if any required item is unavailable.
+
+## 2. User stories
+- As a volunteer, I want to look up a family by CNIC and see whether it can receive ration, so that only registered eligible families are served.
+- As a volunteer, I want the app to prevent a family receiving ration twice in one month, so that distribution is fair.
+- As a volunteer, I want the correct package issued for the family's size, so that each family receives the right quantities.
+- As a volunteer, I want an insufficient-stock warning before a package is issued, so that stock is not partially or incorrectly deducted.
+- As a volunteer, I want a slip number for each successful distribution, so that the handout has a record.
+
+## 3. Rules
+- F3-R16: Only a family whose status is `eligible` may receive ration. Refuse families with `review` or `not_eligible` status and show a clear reason.
+- F3-R17: Refuse a ration request when the supplied CNIC does not belong to a registered family.
+- F3-R18: A family may receive ration only once in the applicable calendar month. The month comes from the date the volunteer enters, in YYYY-MM-DD format; its YYYY-MM part is the month. A date-only value needs no time-zone conversion.
+- F3-R19: Use the package for the family's size: Small for 1–4 members and Large for 5 or more. If stock is insufficient for even one item in that package, refuse the entire distribution, name every insufficient item, and change no stock.
+- F3-R20: On a successful distribution, subtract the exact package quantities from stock.
+- F3-R21: Assign a slip number to every successful ration distribution. The slip number is six digits, zero-padded, starting at 000001 and increasing by one for each success. It never resets, including after data is saved and reloaded.
+
+## 4. Acceptance criteria
+- F3-R16-a: Given a registered family with status `eligible` and sufficient stock, when distribution is requested, then it may proceed; given status `review` or `not_eligible`, then it is refused with a clear message and stock remains unchanged.
+- F3-R17-a: Given CNIC `42101-1234567-1` is not registered, when ration is requested with it, then distribution is refused with a clear message and stock remains unchanged.
+- F3-R18-a: Given a family received ration with the date 2026-12-14, when a second request for that family is made with the date 2026-12-31, then it is refused and stock remains unchanged.
+- F3-R18-b: Given that family's last distribution was in 2026-12, when a request is made with the date 2027-01-01, then it is accepted because the month is 2027-01.
+- F3-R19-a: Given a family of 4 requires the Small package, when flour stock is 9 kg instead of the required 10 kg, then distribution is refused, an insufficient-stock warning is shown, and the quantities of all five items remain unchanged.
+- F3-R19-b: Given a family of 5 requires the Large package and flour is 19 kg and rice is 9 kg, when distribution is requested, then it is refused, both flour and rice are named as insufficient, and no stock quantity changes.
+- F3-R20-a: Given a family of 4 and enough stock for a Small package, when distribution succeeds, then stock decreases by 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal.
+- F3-R20-b: Given a family of 5 and enough stock for a Large package, when distribution succeeds, then stock decreases by 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
+- F3-R21-a: Given a desk with no previous distribution, when its first distribution succeeds, then the slip number is 000001.
+- F3-R21-b: Given a desk whose last slip was 000009, when the next distribution succeeds, then the slip number is 000010.
+- F3-R21-c: Given saved data from an earlier session, when the next distribution succeeds, then numbering continues from the last slip and does not reset.
+
+## 5. Edge cases
+- A failed request for any reason must not reduce stock or create a successful distribution record.
+- A family with enough stock for some items but not all must receive none of the package; every item's quantity must remain unchanged.
+- A family served on 2026-12-31 may be served again with the date 2027-01-01; the month is taken from the entered date.
+- A family with `review` status must not receive ration until its eligibility status is changed through a client-approved process; that process is not specified here.
+- If two requests are made for the same family in the same month, only the first successful distribution may proceed.
+- Each successful distribution must reduce stock by the package assigned to the family's member count, not by a volunteer-entered amount.
+
+## 6. Not included
+- Registering, editing, or deleting families (Feature 01).
+- Adding incoming stock or setting the low-stock thresholds (Feature 02).
+- Monthly reports or CSV downloads (Feature 04).
+- Defining the supervisor's approval/rejection workflow for families in `review`.
+- Printing or sending distribution slips by SMS/WhatsApp.
+
+## 7. Questions and client answers
+| Question | Client's answer |
+|---|---|
+| Which date determines the distribution month: the date entered by the volunteer or the current date? Should the desk use Karachi local time? |
+
+ Answer: The date entered by the volunteer determines the distribution month. The desk should use Karachi local time.
+
+| What format should the slip number use, and should numbering reset each month or continue? | 
+
+answer: The slip number format should be used  "XXXXXX" is a sequential number starting from 000001 and it never resets. 
+ |
+
+## 8. Change log
+- v1 (2026-12-14): Drafted Feature 03 from client brief rules R16-R21; recorded the distribution date and slip-number details as open questions.
+
+# Spec: 04 Monthly Report
+
+- Feature: 04 Monthly Report (Feature 4 of 4)
+- Status: Draft
+<!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+
+> A spec says WHAT and WHY. Do not write code, file names or libraries here.
+
+## 1. Goal
+Volunteers and supervisors need a reliable summary of the welfare desk's work for a selected month. The report must show how many families received ration, where they live, what stock was used, and which eligible families were not served; it must also be downloadable as CSV.
+
+## 2. User stories
+- As a supervisor, I want to see the total number of families served in a month, so that I can understand the desk's reach.
+- As a supervisor, I want to see the number served in every area, including areas with no distributions, so that I can compare service across the desk's coverage.
+- As a volunteer or supervisor, I want to see the quantity of each ration item used, so that monthly stock usage is clear.
+- As a volunteer or supervisor, I want to see eligible families who did not receive ration, so that follow-up needs can be identified.
+- As a volunteer or supervisor, I want to download the monthly report as CSV, so that I can save or share the summary.
+
+## 3. Rules
+- F4-R22: For a selected calendar month, show the number of families who successfully received ration.
+- F4-R23: Show the number of served families in each of Naya Nazimabad, Orangi, Korangi, Lyari, and Malir. Include every area even when its count is zero.
+- F4-R24: For the selected month, show the total quantity used for each of flour, rice, sugar, oil, and daal.
+- F4-R25: List eligible families who did not receive ration in the selected month. Which families are considered to belong in that month's report needs client confirmation.
+- F4-R26: Allow the selected month's report to be downloaded as a CSV file containing the report information.
+
+## 4. Acceptance criteria
+- F4-R22-a: Given 3 successful distributions in the selected month, when the report is generated, then it shows 3 families served.
+- F4-R23-a: Given no family from Malir and 2 families from Lyari were served, when the report is generated, then it shows Malir: 0 and Lyari: 2, and also shows a count for Naya Nazimabad, Orangi, and Korangi.
+- F4-R24-a: Given two Small packages were distributed in the selected month, when the report is generated, then it shows 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal used.
+- F4-R25-a: Given an eligible family within the client-confirmed report population has no successful distribution in the selected month, when the report is generated, then that family appears in the not-served list. The report population rule is pending client confirmation.
+- F4-R26-a: Given a monthly report has been generated, when the volunteer downloads it as CSV, then it contains the total served count, counts for all five areas including zero counts, usage for all five stock items, and the not-served family list.
+
+## 5. Edge cases
+- A month with no distributions must still show zero families served, zero for every area, and zero usage for every item.
+- Failed or refused distribution requests must not count as served and must not contribute to stock usage.
+- A successful distribution must be counted only in the month determined by the confirmed distribution-date rule in Feature 03.
+- Each served family must be counted once in the selected month.
+- The not-served list must contain eligible families only; review and not-eligible families are excluded.
+- Any family information shown in the report or CSV must respect the requirement never to show a full CNIC on screen.
+
+## 6. Not included
+- Registering families, adding stock, or distributing ration.
+- Editing or deleting family records.
+- SMS or WhatsApp messages and printing.
+- Deciding which registration dates or eligibility snapshots count for the selected month; this needs client confirmation.
+
+## 7. Questions and client answers
+| Question | Client's answer |
+|---|---|
+| For a report of a past month, should the not-served list include only families registered by the end of that month, or another group? Should eligibility be based on their status at registration or their current status? | 
+
+Answered: list include only eligible family registration based on their current status
+|
+
+
+
+## 8. Change log
+- v1 (2026-12-14): Drafted Feature 04 from client brief rules R22-R26; recorded the not-served report population as an open question.
