@@ -65,6 +65,16 @@ const AREA_ERROR = "Area must be one of: Naya Nazimabad, Orangi, Korangi, Lyari,
 const MEMBERS_ERROR = "Members must be a whole number from 1 to 20";
 const INCOME_ERROR = "Income must be a whole number of rupees, 0 or more";
 const DUPLICATE_ERROR = "CNIC already registered";
+const ITEM_ERROR = "Item must be one of: flour, rice, sugar, oil, daal";
+const QUANTITY_ERROR = "Quantity must be a whole number greater than 0";
+
+const PACKAGES = {
+  small: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+  large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+} satisfies Record<"small" | "large", Record<Item, number>>;
+
+/** An item is low when it is below the amount needed for a Large package. */
+const LOW_STOCK: Record<Item, number> = PACKAGES.large;
 
 type DeskState = {
   version: 1;
@@ -160,7 +170,7 @@ function toState(saved: DeskData): DeskState {
     const stock = raw.stock as Record<string, unknown>;
     for (const item of ITEMS) {
       const quantity = stock[item];
-      if (typeof quantity === "number" && Number.isFinite(quantity) && quantity >= 0) {
+      if (typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 0) {
         state.stock[item] = quantity;
       }
     }
@@ -171,6 +181,35 @@ function toState(saved: DeskData): DeskState {
   }
 
   return state;
+}
+
+function isStockItem(item: string): item is Item {
+  return (ITEMS as readonly string[]).includes(item);
+}
+
+/** The package for a family size: Small for 1–4 members, Large for 5 or more. */
+function packageForMembers(members: number): Record<Item, number> {
+  return members <= 4 ? { ...PACKAGES.small } : { ...PACKAGES.large };
+}
+
+/**
+ * Reduce stock only when every requested quantity is available.
+ * On any shortage, nothing is reduced; Feature 3 will call this when issuing ration.
+ */
+function reduceStock(state: DeskState, required: Record<Item, number>): Result {
+  for (const item of ITEMS) {
+    const quantity = required[item];
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      return { ok: false, error: "Package quantity must be a whole number of 0 or more" };
+    }
+    if (state.stock[item] < quantity) {
+      return { ok: false, error: `Low stock: ${item}` };
+    }
+  }
+  for (const item of ITEMS) {
+    state.stock[item] -= required[item];
+  }
+  return { ok: true };
 }
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
@@ -210,9 +249,12 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     addStock(item: string, quantity: number): Result {
-      void item;
-      void quantity;
-      return { ok: false, error: "Stock is available in Feature 2" };
+      if (!isStockItem(item)) return { ok: false, error: ITEM_ERROR };
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        return { ok: false, error: QUANTITY_ERROR };
+      }
+      state.stock[item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
@@ -220,7 +262,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getLowStockItems(): Item[] {
-      return [];
+      return ITEMS.filter((item) => state.stock[item] < LOW_STOCK[item]);
     },
 
     distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }> {

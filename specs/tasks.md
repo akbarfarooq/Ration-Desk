@@ -18,3 +18,24 @@
 - [x] 12 (R11, R13): Build `formatPhoneInput` and `formatCnicInput` as pure helpers | Files: lib/input-format.ts | Done when: task 11 tests pass
 - [x] 13 (R11, R12, R13): Update the form fields — phone accepts digits only and stops at 11, members is a dropdown of 1 to 20, CNIC inserts dashes automatically after 5 and 12 digits | Files: app/components/families-panel.tsx | Done when: typing behaves as the spec says and the formatted strings are passed to `registerFamily`
 - [x] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
+
+# Tasks: Feature 2 — Stock
+
+- Plan: specs/plan.md (Feature 2 section)
+- Spec: specs/spec.md (Feature 2 section, rules F2-R11–F2-R15)
+
+> Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
+
+- [x] 1: Create and switch to a separate `feature/stock` branch | Files: none | Done when: `git branch --show-current` prints `feature/stock`
+- [x] 2 (F2-R11, F2-R12): Write tests for zero starting stock and stock additions — valid item and quantity, invalid item, zero/negative/fractional quantity, only the selected item changes, and failures leave all stock unchanged | Files: tests/03-stock.test.ts | Done when: the tests run and fail because stock methods are not built yet
+- [x] 3 (F2-R14): Write tests for low-stock warning boundaries for every item — below each Large-package amount warns; exactly at and above each amount does not | Files: tests/03-stock.test.ts | Done when: the tests run and fail because the warning logic is not built yet
+- [x] 4 (F2-R15): Write a test for rejecting malformed saved stock, including negative and fractional quantities, without allowing the desk to contain invalid balances | Files: tests/03-stock.test.ts | Done when: the test runs and fails because stock validation is not built yet
+- [x] 5 (F2-R11, F2-R12, F2-R15): Implement `addStock`, stock validation when loading saved data, and `getStock`; validate before mutation and preserve all other item quantities | Files: lib/ration-desk.ts | Done when: tasks 2 and 4 tests pass
+- [x] 6 (F2-R14): Implement `getLowStockItems` using the confirmed Large-package thresholds: flour below 20 kg, rice below 10 kg, sugar below 4 kg, oil below 4 litres, and daal below 4 kg | Files: lib/ration-desk.ts | Done when: task 3 tests pass, including exact-threshold cases
+- [x] 7 (F2-R15): Add a private stock-reduction helper that checks every requested quantity before reducing any item | Files: lib/ration-desk.ts | Done when: the helper is ready for Feature 3; verify refusal and unchanged stock through the `distribute` tests in Feature 3 without adding a public API
+- [x] 8 (F2-R11, F2-R14): Add shared Families/Stock navigation and the `/stock` page showing all five item quantities, units, and low-stock warnings | Files: app/layout.tsx, app/stock/page.tsx, app/components/stock-panel.tsx, app/globals.css | Done when: the Stock page is reachable and warnings match the Large-package thresholds
+- [x] 9 (F2-R12): Add the stock form with a fixed item selector and positive whole-number quantity; show clear success/error feedback and save successful changes using the existing desk storage | Files: app/components/stock-panel.tsx | Done when: valid additions persist after refresh and invalid additions change nothing
+- [x] Last: run `npm test` and `npm run build`, then set the Feature 2 spec status to Done | Done when: both commands pass; keep the Feature 3 integration test for the private stock-reduction helper in Feature 3 tasks
+
+
+

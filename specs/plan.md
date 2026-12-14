@@ -122,3 +122,98 @@ A single page at `/`:
 - Auto-inserted dashes must not be counted as digits. `formatCnicInput` should work from the digits only, so pasting a formatted or unformatted CNIC and deleting characters both behave predictably; the same idea applies to a phone pasted with dashes.
 - The 11-digit phone limit and 13-digit CNIC limit are input constraints only. The rules in `lib/ration-desk.ts` still validate the final strings, so a corrupt saved value cannot slip through.
 - Do not move the input helpers into `lib/ration-desk.ts`; that file must stay free of UI formatting concerns.
+
+# Plan: Feature 2 — Stock
+
+- Spec: specs/spec.md (Feature 2 section, rules F2-R11–F2-R15)
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Extend the existing desk rules and create a separate Stock page at `/stock`, without changing the exported `RationDesk` method names or signatures. Keep stock quantities in the existing `DeskState.stock` record, initialize every item to zero, and implement `addStock` so it validates the item and positive whole-number quantity before changing anything. Return a copy from `getStock` so callers cannot mutate the desk's stock directly. Implement `getLowStockItems` using the confirmed Large-package warning thresholds: below 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, or 4 kg daal; equality with the threshold is not low.
+
+Build a dedicated client-side stock panel for the new route. It must load the current saved desk snapshot with the existing storage helper, create a desk from that snapshot, and persist the updated snapshot after a successful addition. Add shared navigation so volunteers can move between Families and Stock. Both pages must use the same storage key and data shape; do not create a second stock-only store. On failure, show a clear message and leave both the saved data and displayed stock unchanged.
+
+The stock page shows warnings based on the confirmed Large-package thresholds. Separately, prepare a private stock-reduction helper that checks every requested package quantity before changing any stock. If any item is insufficient, it must refuse the whole reduction without changing any item; Feature 3 will compare stock against the family's exact Small or Large package, then call this helper when distributing ration. Keep the package quantities from F2-R13 available to that flow and verify them through the distribution result.
+
+Write focused Vitest tests for stock initialization, valid additions, rejected additions, independence of item quantities, and unchanged state after a failed addition. Do not change the setup test.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | Implement `addStock` and `getLowStockItems`, validate stock in saved state, and add a private atomic stock-reduction helper for Feature 3. Preserve the existing public API. Keep package quantities for family sizes 1–4 and 5+ available for distribution. |
+| app/layout.tsx | changed | Add navigation links to the Families page (`/`) and Stock page (`/stock`). |
+| app/stock/page.tsx | new | Provide the Stock page shell and render the stock panel. |
+| app/components/stock-panel.tsx | new | Client-side stock view and add-stock form. Load the shared saved desk snapshot on mount, update stock through the existing desk API, and persist successful changes. |
+| app/components/families-panel.tsx | unchanged | Keep family registration separate from stock management. |
+| app/globals.css | changed | Add minimal styling for stock page navigation, stock quantities, and the add-stock form, reusing existing form and notice styles where possible. |
+| tests/03-stock.test.ts | new | Test stock starts at zero, valid additions, invalid item/quantity rejection, item independence, and no mutation after failure. Package behavior and insufficient-stock distribution checks are covered when Feature 3 is implemented. |
+| lib/desk-storage.ts | unchanged | Continue storing and loading the `stock` record as part of the existing desk snapshot. |
+| tests/setup.test.ts | unchanged | Keep the setup test unchanged. |
+
+## 3. Data
+Continue using the existing saved desk shape; no new storage key or schema version is needed:
+
+```
+{
+  version: 1,
+  families: [],
+  stock: { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 },
+  slips: []
+}
+```
+
+- Stock is a `Record<Item, number>` and contains every item even when its quantity is zero.
+- Valid additions are positive whole numbers; each addition changes only its selected item.
+- When rebuilding state from saved data, accept only finite, whole-number stock quantities greater than or equal to zero; invalid quantities must not create negative or fractional stock.
+- A stock addition is validated before state mutation, so a failed request leaves the full stock record unchanged.
+- The package mapping is Small for 1–4 members (10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, 2 kg daal) and Large for 5+ members (20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, 4 kg daal). Feature 3 will expose this through the existing `distribute` result.
+
+## 4. Functions
+The existing exports and signatures in `lib/ration-desk.ts` remain unchanged.
+
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `addStock(item, quantity)` | Item name string and quantity number | `Result`; success updates only that item's stock, failure returns a clear error | F2-R11, F2-R12 |
+| `getStock()` | None | A copy of all five item quantities | F2-R11 |
+| `getLowStockItems()` | None | A copy of the items whose stock is below their confirmed Large-package amounts; an item exactly at its amount is not low | F2-R14 |
+| internal package mapping | Family member count | Exact Small or Large item quantities; no new public export | F2-R13 |
+| internal stock-reduction helper | Required package quantities | Success after reducing all quantities, or failure without changing any quantity | F2-R15 |
+| `getData()` | None | Snapshot including current stock | Existing saved-data contract |
+
+- `addStock` first checks the item against `ITEMS`, then checks that the quantity is a positive integer, and mutates state only after both checks pass.
+- `getStock` returns a new object so external changes cannot mutate the desk.
+- Saved stock is accepted only when each tracked quantity is a finite integer greater than or equal to zero; malformed values are ignored using the existing state-loading behavior.
+- `getLowStockItems` compares stock against the Large-package thresholds and returns a new list; it does not change stock.
+- The private stock-reduction helper checks all requested quantities before mutating state. On failure it returns an error and leaves the entire stock record unchanged; Feature 3 uses it for package distribution.
+
+## 5. Screens
+Add a dedicated Stock page at `/stock`:
+- Show flour (kg), rice (kg), sugar (kg), oil (litres), and daal (kg), including items with zero stock.
+- Provide an item selector containing only the five tracked items and a quantity field for a whole number above zero.
+- On successful addition, show confirmation, refresh the quantities, and persist the updated desk data.
+- On invalid item or quantity, show a clear error and keep the stock display and saved data unchanged.
+- Show a low-stock warning for each item whose quantity is below its Large-package amount; do not warn when the quantity equals that amount.
+- Keep Families and Stock as separate destinations, with navigation between `/` and `/stock`.
+- Do not add a distribution form in this feature; ration issuance is covered by Feature 3.
+
+## 6. Test plan
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| new desk has zero stock for all five items | F2-R11-a | tests/03-stock.test.ts |
+| valid stock addition updates only the selected item | F2-R12-a | tests/03-stock.test.ts |
+| zero, negative, or fractional additions are rejected without changes | F2-R12-b | tests/03-stock.test.ts |
+| unknown item is rejected without changing stock | F2-R12-c | tests/03-stock.test.ts |
+| each item warns below its Large-package threshold but not at the threshold | F2-R14-a, F2-R14-b, F2-R14-c | tests/03-stock.test.ts |
+| stock getter returns a copy | Stock data contract | tests/03-stock.test.ts |
+| saved stock rejects negative, fractional, or non-finite quantities | F2-R15, saved-data invariant | tests/03-stock.test.ts |
+| package quantities and family-size boundary of 4/5 | F2-R13-a, F2-R13-b | Feature 3 distribution tests |
+| guarded reduction refuses an insufficient package and leaves all stock unchanged | F2-R15-a | Feature 3 distribution tests |
+
+## 7. Risks
+- R14 uses explicit Large-package thresholds and warns only when stock is below the amount; equality is not low.
+- Stock is already part of the saved desk object. Keep the storage key and existing schema stable so family records and stock continue to load together.
+- Families and Stock are separate pages but share one saved desk snapshot. Each page must load the current snapshot before creating its desk and persist the complete updated snapshot after a successful action, so stock updates do not overwrite family records.
+- Validate the entire stock addition before mutation. Failed additions must not partially update state or local storage.
+- `addStock` accepts an item as a string by contract, so runtime validation against `ITEMS` is required even if the UI uses a fixed selector.
+- Package quantities and the atomic stock-reduction guard are used by Feature 3; verify them through distribution tests rather than adding new public API solely for tests.

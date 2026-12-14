@@ -103,11 +103,15 @@ Volunteers register families at the desk instead of writing them in a paper regi
 - v1 (2026-12-14): first version, covering Feature 1 (Families).
 - v2 (2026-12-14): input behaviour added — phone digits only with an 11-digit limit, members dropdown 1–20, automatic CNIC dashes after 5 and 12 digits.
 
+
+
+
 # Spec: 02 Stock
 
 - Feature: 02 Stock (Feature 2 of 4)
-- Status: Draft
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+<!-- F2-R11 to F2-R15 map to R11 to R15 in CLIENT-BRIEF.md. The F2 prefix is needed because Feature 1 already uses R11 to R13 in this same file. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
@@ -121,40 +125,47 @@ Volunteers need to know how much ration is available and record supplies when th
 - As a volunteer, I want to know the package quantities for small and large families, so that the correct ration can be prepared.
 
 ## 3. Rules
-- R11: Track flour in kilograms, rice in kilograms, sugar in kilograms, oil in litres, and daal in kilograms. The starting quantity for each item is zero.
-- R12: A volunteer may add stock only for one of the five tracked items, and the added quantity must be a whole number greater than zero.
-- R13: The package for a family of 1 to 4 members contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal. The package for a family of 5 or more contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
-- R14: When ration is requested, compare every item's available stock with the quantity required for the family's package. If any item is short, show a low-stock warning, refuse the whole package, and leave all stock unchanged.
-- R15: Stock quantities must never be negative. A stock-reducing operation that would make any item's quantity negative must be refused without changing stock.
+- F2-R11: Track flour in kilograms, rice in kilograms, sugar in kilograms, oil in litres, and daal in kilograms. The starting quantity for each item is zero.
+- F2-R12: A volunteer may add stock only for one of the five tracked items, and the added quantity must be a whole number greater than zero.
+- F2-R13: The package for a family of 1 to 4 members contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal. The package for a family of 5 or more contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
+- F2-R14: Show a low-stock warning when an item's quantity is below the amount needed for a Large package: less than 20 kg flour, less than 10 kg rice, less than 4 kg sugar, less than 4 litres oil, or less than 4 kg daal. An item exactly at the Large-package amount is not low.
+- F2-R15: Stock quantities must never be negative. Any reduction that would make an item's quantity negative must be refused and must leave every item's stock unchanged. Feature 3 uses this guard when it issues ration; Feature 2 only provides the guard.
 
 ## 4. Acceptance criteria
-- R11-a: Given a new desk, when stock is viewed, then flour is 0 kg, rice is 0 kg, sugar is 0 kg, oil is 0 litres, and daal is 0 kg.
-- R12-a: Given flour has 0 kg, when a volunteer adds 5 kg, then flour has 5 kg and the other item quantities remain unchanged.
-- R12-b: Given a valid item, when a volunteer attempts to add 0, a negative quantity, or a fractional quantity, then the addition is refused and no stock quantity changes.
-- R12-c: Given an item name that is not flour, rice, sugar, oil, or daal, when a volunteer attempts to add stock, then the addition is refused and all stock quantities remain unchanged.
-- R13-a: Given a family of 4 members, when the required package is determined, then it contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal.
-- R13-b: Given a family of 5 members, when the required package is determined, then it contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
-- R14-a: Given a family package requires 10 kg of flour and stock has only 9 kg, when ration is requested, then show a low-stock warning for flour, refuse the whole package, and leave the quantities of every item unchanged. Apply the same check to rice, sugar, oil, and daal using the package quantities for the family's size.
-- R15-a: Given an item has 2 units in stock, when an operation would use 3 units, then the operation is refused and that item's stock remains 2; no other item's stock changes. The distribution rules for this operation are specified in Feature 03.
+- F2-R11-a: Given a new desk, when stock is viewed, then flour is 0 kg, rice is 0 kg, sugar is 0 kg, oil is 0 litres, and daal is 0 kg.
+- F2-R12-a: Given flour has 0 kg, when a volunteer adds 5 kg, then flour has 5 kg and the other item quantities remain unchanged.
+- F2-R12-b: Given a valid item, when a volunteer attempts to add 0, a negative quantity, or a fractional quantity, then the addition is refused and no stock quantity changes.
+- F2-R12-c: Given an item name that is not flour, rice, sugar, oil, or daal, when a volunteer attempts to add stock, then the addition is refused and all stock quantities remain unchanged.
+- F2-R13-a: Given a family of 4 members, when the required package is determined, then it contains 10 kg flour, 5 kg rice, 2 kg sugar, 2 litres oil, and 2 kg daal.
+- F2-R13-b: Given a family of 5 members, when the required package is determined, then it contains 20 kg flour, 10 kg rice, 4 kg sugar, 4 litres oil, and 4 kg daal.
+- F2-R14-a: Given flour has 19 kg, when stock is viewed, then a low-stock warning is shown for flour.
+- F2-R14-b: Given flour has 20 kg, when stock is viewed, then no low-stock warning is shown for flour.
+- F2-R14-c: Given rice has 9 kg, sugar has 4 kg, oil has 3 litres, and daal has 4 kg, when stock is viewed, then warnings are shown for rice and oil only.
+- F2-R15-a: Given an item has 2 units in stock, when a reduction of 3 units is requested, then it is refused, that item still has 2, and no other item changes.
 
 ## 5. Edge cases
-- Every tracked item must be shown even when its stock is zero.
+- Every tracked item must be shown even when its stock is zero; a zero quantity is low for every item.
 - Quantities for different items must remain independent; adding flour must not change rice, sugar, oil, or daal.
 - The package boundary is exact: 4 members receive the Small package, and 5 members receive the Large package.
 - An invalid item or quantity must not partially change the stock record.
-- A stock-reducing operation must check all required items before changing any quantity; it must not leave some items reduced if another item is insufficient.
-- A shortage in any one item must prevent the whole package from being issued; show which item or items are short and leave every item's stock unchanged.
+- A reduction must check all required items before changing any quantity; it must not leave some items reduced if another item is insufficient.
+- The low-stock warning uses the Large-package amounts; being short of a Small package alone does not raise a Feature 2 warning.
 
 ## 6. Not included
 - Registering or editing family details (Feature 01).
 - Issuing ration, checking whether a family has already received a package, or creating slip numbers (Feature 03).
+- Comparing stock with a family's package and refusing a whole ration package (Feature 03).
 - Monthly usage reports or CSV downloads (Feature 04).
 
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| When a volunteer requests ration and any item has less stock than the package requires, what should happen? | Compare all five items with the package for the family's size. If any item is short, show a low-stock warning, refuse the whole ration package, and make no changes to any stock. |
+| What counts as "running low" for the warning? | Below the Large-package amount for that item: flour under 20 kg, rice under 10 kg, sugar under 4 kg, oil under 4 litres, daal under 4 kg. |
+| Should Feature 2 refuse a whole ration package when an item is short? | No. Feature 2 tracks stock and shows warnings only; refusing a package is Feature 3. |
+| How should rule IDs be written when all features share one file? | Prefix Feature 2 rules with F2-, keeping the brief numbers F2-R11 to F2-R15. |
+| How should the never-negative rule be handled in Feature 2? | Provide a guarded stock-reduction helper that refuses any reduction below zero; Feature 3 will use it when issuing ration. |
 
 ## 8. Change log
 - v1 (2026-12-14): Drafted Feature 02 from client brief rules R11-R15; recorded the low-stock threshold as an open question.
 - v2 (2026-12-14): Clarified that low-stock warnings are based on the requested family package; any shortage refuses the full distribution without changing stock.
+- v3 (2026-12-14): Resolved review questions — prefixed rule IDs with F2-, defined low stock as below the Large-package amount, limited Feature 2 to stock tracking and warning helpers, and added a guarded reduction helper for the never-negative rule.
