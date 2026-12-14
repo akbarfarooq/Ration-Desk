@@ -5,3 +5,96 @@ body {
   padding: 0 16px;
   color: #1c2430;
 }
+
+h1, h2 {
+  line-height: 1.2;
+}
+
+.panel {
+  margin-top: 24px;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input, select {
+  padding: 8px;
+  border: 1px solid #9aa5b1;
+  border-radius: 4px;
+  font: inherit;
+}
+
+button {
+  width: fit-content;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: #184e77;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 4px;
+}
+
+.notice.ok {
+  background: #e3f5e1;
+  color: #1b5e20;
+}
+
+.notice.error {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+.families {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.families li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 12px;
+  border: 1px solid #d6dbe1;
+  border-radius: 6px;
+}
+
+.families li > span {
+  min-width: 150px;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status.eligible {
+  color: #1b5e20;
+}
+
+.status.review {
+  color: #8a5a00;
+}
+
+.status.not_eligible {
+  color: #b3261e;
+}
