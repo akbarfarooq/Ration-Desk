@@ -173,7 +173,7 @@ Volunteers need to know how much ration is available and record supplies when th
 # Spec: 03 Distribution Day
 
 - Feature: 03 Distribution Day (Feature 3 of 4)
-- Status: Checked
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
@@ -237,7 +237,7 @@ Volunteers need to issue the right monthly ration package to registered families
 # Spec: 04 Monthly Report
 
 - Feature: 04 Monthly Report (Feature 4 of 4)
-- Status: Draft
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.

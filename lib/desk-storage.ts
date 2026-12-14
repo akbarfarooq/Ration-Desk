@@ -6,6 +6,7 @@ export type SavedDesk = {
   families: Family[];
   stock: Record<Item, number>;
   slips: string[];
+  distributions?: unknown[];
 };
 
 const STORAGE_KEY = "ration-desk:v1";
