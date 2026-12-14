@@ -391,3 +391,198 @@ Add a Reports page at `/reports`:
 - The client answered that not-served families are based on current eligibility status. Do not create a historical eligibility snapshot unless the spec changes.
 - Preserve the existing `MonthlyReport` output shape because the rules file is a tested contract.
 - CSV output must contain all report information while preserving zero values and masking CNICs; test generated content rather than only testing that a download button exists.
+
+
+# Plan: Feature 5 — Database
+
+- Spec: specs/spec.md (Feature 5 section, rules F5-R1–F5-R7)
+- Change card: Level 2 (shared Postgres database)
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Keep `lib/ration-desk.ts` as the untouched rules contract: the same exported names, inputs and outputs, still pure and synchronous, with no network or storage code. Put every database call in one server-only module that creates its client **inside each function** — never at the top of a file — so a build with no Supabase variables still succeeds.
+
+Define four tables in `db/schema.sql`: families, stock, ration distributions, and the last slip number. Enable row-level security on every table with no policies. Only server code using the secret key reaches them; no browser database client is created.
+
+Add one server API (`GET` and `POST` on a desk route) as the only path between the panels and the database. All mutating requests follow the same sequence:
+
+1. Read the four tables and rebuild a desk snapshot.
+2. Recreate the desk with `createRationDesk(snapshot)`.
+3. Call the requested rule method (`registerFamily`, `addStock`, `distribute`, `getMonthlyReport`, later `approveFamily`).
+4. Write the changed snapshot back through **one** SQL function so all tables change together and a failed write cannot leave a half-written record.
+
+The SQL function only inserts/updates/deletes rows from the values it is given. It makes no eligibility, stock, month or slip decisions, so all rules stay in the rules file. The browser sends only an action name and its input, never a snapshot of its own.
+
+Replace the panels' browser-storage load/save with fetch calls to this API, keeping the same forms, masked CNICs and notices. Add loading and server-error states so a slow first request (a paused free project) does not look like empty data.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| db/schema.sql | new | Creates the four tables, enables RLS with no policies, and defines the single `apply_desk_snapshot` write function. |
+| lib/db.ts | new | Server-only. Creates a Supabase client inside each function from the URL and secret key. Exposes `readDesk()`, `applyDesk(snapshot)` and the pure row↔snapshot mappers. No rules, no React. |
+| app/api/desk/route.ts | new | `GET` returns the current snapshot; `POST` accepts `{ action, payload }`, runs the rule, applies the new snapshot, and returns `{ result, data }`. |
+| lib/desk-api.ts | new | Small client-side fetch wrappers `loadDesk()` and `runAction()` for the panels. No database import. |
+| app/components/families-panel.tsx | changed | Replace `loadSavedDesk`/`saveDesk` with `lib/desk-api`; keep input shaping, masking and notices; add loading/error. |
+| app/components/stock-panel.tsx | changed | Same switch to server load/save; keep warnings and notices. |
+| app/components/distribution-panel.tsx | changed | Same switch; slip result comes from the server result. |
+| app/components/report-panel.tsx | changed | Load the snapshot from the server; CSV is still generated in the browser from report data. |
+| app/layout.tsx | changed | Footer must stop saying records stay in this browser. |
+| .env.example | changed | It currently lists *Neon* variables, which do not match this card. Replace with the Supabase URL, publishable key, secret key (server-only) and, for Feature 6, `SUPERVISOR_EMAILS`. |
+| package.json, package-lock.json | changed | Add `@supabase/supabase-js` as the card instructs; commit both. |
+| tests/07-database.test.ts | new | Pure snapshot/row mapper tests (round-trip and malformed rows). No database connection. |
+| lib/desk-storage.ts | unchanged, unused | Stop importing it in panels. Do not delete it without asking. |
+| tests/setup.test.ts | unchanged | Keep exactly as it is. |
+
+## 3. Data
+Four tables, each holding one kind of data rather than one big text field:
+
+```
+families      id, name, cnic (unique), phone, area, members, income, status, created_at
+stock         id = 1 single row, flour, rice, sugar, oil, daal (whole numbers >= 0)
+distributions id, cnic, area, date (text YYYY-MM-DD), slip (text),
+              flour, rice, sugar, oil, daal (exact package quantities)
+slip_counter  id = 1 single row, last_slip (whole number, starts at 0)
+```
+
+The snapshot passed to and from `createRationDesk` keeps its existing shape:
+
+```
+{ version: 1, families: [...], stock: {...}, slips: [...], distributions: [...] }
+```
+
+- `slips` is rebuilt from the distribution rows' slip values in order; `slip_counter.last_slip` holds the last number and is written in the same SQL call. The rules still generate the next slip with their own helper.
+- Store the distribution date as text so no time-zone conversion can move it into a different `YYYY-MM`.
+- Store `status` as text. The rules' loader ignores malformed rows, so bad stored data cannot create an invalid desk.
+- An empty database yields an empty snapshot; the panels render the same empty states as today.
+
+## 4. Functions
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `readDesk()` | none | `DeskData` snapshot from the four tables | F5-R1, F5-R2, F5-R3 |
+| `applyDesk(snapshot)` | snapshot from `getData()` | success or a clear error | F5-R3, F5-R5, F5-R7 |
+| `rowsToSnapshot(rows)` / `snapshotToRows(snapshot)` | table rows / snapshot | snapshot / rows (pure) | F5-R3 |
+| `GET /api/desk` | none | current snapshot | F5-R1 |
+| `POST /api/desk` | `{ action, payload }` | `{ result, data }` | F5-R1, F5-R6 |
+| `runDeskAction(snapshot, action, payload)` | snapshot + action + input | rule result + new snapshot; server-only dispatcher | F5-R6 |
+
+- Clients are created inside functions from environment variables; no module-level client, no secret key in a `NEXT_PUBLIC_` name, no import of `lib/db.ts` into any `"use client"` file.
+- `applyDesk` calls one SQL function for all tables. The function takes rows, not decisions; it locks the singleton `slip_counter` row first so two devices writing at once cannot overwrite each other.
+- The dispatcher only calls methods that already exist on `RationDesk`; the rules file gains no parameters and no persistence code.
+- Rules tests import only `lib/ration-desk.ts` (and `lib/input-format.ts` / `lib/report-csv.ts` as today), so they need no database.
+
+## 5. Screens
+No new pages. The existing `/`, `/stock`, `/distribution` and `/reports` pages keep their layout and behaviour:
+
+- Panels fetch the snapshot on mount and after each successful action; the server is the only writer.
+- Success and refusal messages come from the rule result returned by the server.
+- Two devices opening the live link see the same families, stock, slips and report.
+- The footer and any copy about browser-only storage are updated.
+- A paused/free project's slow first request shows a loading state rather than "no records".
+
+## 6. Test plan
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| snapshot maps to rows and back without losing families, stock, slips or distributions | F5-R3 | tests/07-database.test.ts |
+| malformed or missing table rows load as an empty desk | F5-R3, F5-R7 | tests/07-database.test.ts |
+| all rules tests still pass unchanged with no database | F5-R7 | tests/01–06, tests/setup.test.ts |
+| build succeeds with no Supabase variables set | F5-R7 | `npm run build` check |
+| schema SQL creates all four tables with RLS on and no policies | F5-R3, F5-R4 | run in the Supabase SQL editor; manual check |
+| data survives clearing browser storage; two devices show the same data | F5-R1, F5-R2 | manual check on the live link |
+
+## 7. Risks
+- Supabase's client uses PostgREST, which has no transaction across separate calls. Write through one SQL function; that function must contain persistence only, never ration decisions.
+- CI and local builds have no Supabase variables. Creating clients inside functions is required, not optional; verify a clean build.
+- The secret key bypasses RLS. Keep it out of `NEXT_PUBLIC_` names, out of commits and out of client bundles. The publishable key may be public, but no browser client is given direct table access.
+- RLS on every table with no policies is the access control; do not add policies that let the browser read rows.
+- `.env.example` still names Neon; correct it to the Supabase variables from the card before anyone copies it.
+- Concurrent writes from two devices must lock the counter row in the SQL function, or one device's change can be lost.
+- The free project pauses after about a week without activity; restore it in the dashboard and expect a slow first request.
+- Keep the existing `DeskData` shape so `createRationDesk(snapshot)` and `getData()` need no changes.
+- Do not delete `lib/desk-storage.ts` without asking, even after the panels stop using it.
+
+
+# Plan: Feature 6 — Login and roles
+
+- Spec: specs/spec.md (Feature 6 section, rules F6-R1–F6-R8)
+- Needs: Feature 5 (Database) complete first.
+- Change card: Level 3 (Supabase Auth)
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Add email/password auth with `@supabase/ssr`, following the current official Next.js server-side Supabase guide rather than memory of an older version. In the installed Next.js 16.5.1 the `middleware.ts` convention is deprecated and renamed to `proxy.ts` (verified in the local docs at `next/dist/docs/app/api-reference/file-conventions/proxy.md`), so the root file is `proxy.ts` and its function is `proxy(request)`.
+
+Use two small helpers as the guide shows: one for server code that reads cookies and exposes a verified `getUser()`, and one for the proxy that refreshes the session cookies and redirects signed-out users to `/sign-in`.
+
+Keep authorization decisions pure and testable: `canApprove(email, supervisors)` in its own file, and family approval as a rule in the rules file. Add one optional field to `Family` for the approver and one nullable column to the families table. Every protected page and API action calls the verified `getUser()` and then `canApprove(...)` with the configured supervisor list. Buttons are only a convenience; the server refusal is the security boundary. For "any action the client says needs a supervisor", provide a reusable server guard now and apply it to family approval; the concrete extra action arrives in a later client change, so do not invent a new action UI in this feature.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/supabase/server.ts | new | Server-only. Creates the SSR client inside a function, reads cookies through `next/headers`, and exposes `getUser()` via `supabase.auth.getUser()`. |
+| lib/supabase/proxy.ts | new | `updateSession(request)` refreshes auth cookies and redirects signed-out users to `/sign-in`. |
+| proxy.ts (project root) | new | Exports `proxy(request)` plus a matcher that excludes static assets; calls `updateSession`. |
+| lib/roles.ts | new | Pure `canApprove(email, supervisors)` reading the supervisor list. No React, no database, no cookies. |
+| lib/ration-desk.ts | changed | Add `approveFamily(cnic, supervisor)` to `RationDesk` and an optional `approvedBy` field on `Family`. Do not rename or change any existing export, input or output. |
+| db/schema.sql | changed | Add nullable `approved_by` to the families table and let the write function carry it. |
+| lib/db.ts | changed | Include `approvedBy` when reading and writing family rows. Client still created inside functions. |
+| app/api/auth/route.ts | new | Sign-up, sign-in and sign-out using the SSR client; sets and clears the session cookie. |
+| app/sign-in/page.tsx, app/sign-up/page.tsx | new | Email and password forms; these two pages are the only ones open to signed-out users. |
+| app/api/desk/route.ts | changed | Requires a verified user for every action; requires a supervisor for approval actions and records the supervisor's identity. |
+| app/components/site-nav.tsx | changed | Shows who is signed in and a sign-out control. |
+| app/layout.tsx | changed | Shows the signed-in identity on protected pages. |
+| .env.example | changed | Add `SUPERVISOR_EMAILS=...` next to the Supabase variables from Feature 5. |
+| package.json, package-lock.json | changed | Add `@supabase/ssr` alongside `@supabase/supabase-js`; commit both. |
+| tests/08-roles.test.ts | new | `canApprove` with listed, unlisted and empty supervisor lists. |
+| tests/09-approval.test.ts | new | `approveFamily` rule cases with no database or login. |
+| tests/setup.test.ts | unchanged | Keep exactly as it is. |
+
+## 3. Data
+- `SUPERVISOR_EMAILS` is a comma-separated environment value parsed in one place into a `string[]`. A listed email is a supervisor; every other signed-in email is a volunteer.
+- `families.approved_by` is nullable text, written only when a supervisor approves a review family. It is returned in `getData()` through the optional `Family.approvedBy` field.
+- No separate roles table: the role is derived from the email list and the verified user, never from a value supplied by the browser.
+- The approver recorded for a flagged action is the signed-in supervisor's own identity from `getUser()`, not a name typed into a form.
+
+## 4. Functions
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| `canApprove(email, supervisors)` | signed-in email + configured list | boolean | F6-R3, F6-R4, F6-R5 |
+| `approveFamily(cnic, supervisor)` | CNIC + supervisor identity | existing `Result` shape; sets `eligible` and `approvedBy` | F6-R4 |
+| `getUser()` | none | verified user or null | F6-R1, F6-R6 |
+| `updateSession(request)` | request | response with refreshed cookies or redirect | F6-R1 |
+| auth route handlers | email + password | session cookie; clear cookie on sign-out | F6-R2 |
+| protected action wrapper | action + payload | result; refuses signed-out users and volunteers | F6-R1, F6-R6 |
+
+- Security checks use `supabase.auth.getUser()` only. `getSession()` may be used for display but never for an authorization decision, because it reads the cookie without verifying it.
+- The proxy redirects before a page renders, but every page and API action still performs its own `getUser()` check.
+- `approveFamily` changes `review` to `eligible` and records the approver; it refuses other statuses and an empty supervisor identity without changing the family.
+- Adding `approveFamily` and the optional field must not break the existing hidden tests that call the old contract.
+
+## 5. Screens
+- `/sign-in` and `/sign-up`: email and password forms with clear error messages.
+- All four existing pages require a signed-in user; signed-out visitors are redirected to `/sign-in`.
+- The header/nav shows the signed-in email and a sign-out control.
+- A supervisor sees an approve control for review families; a volunteer does not. The server still refuses a volunteer who calls the action directly.
+- Set the site URL and redirect URLs (live Vercel link and `http://localhost:3000`) in the auth provider so sign-in and email links work on the live site.
+
+## 6. Test plan
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| listed supervisor email returns true; unlisted email returns false | F6-R3-a, F6-R3-b | tests/08-roles.test.ts |
+| empty supervisor list returns false for everyone | F6 edge case | tests/08-roles.test.ts |
+| approving a review family sets eligible and records the supervisor | F6-R4-a | tests/09-approval.test.ts |
+| approving a non-review family or with no supervisor is refused and changes nothing | F6-R4, F6-R6 | tests/09-approval.test.ts |
+| all earlier rules tests still pass with no database or login | F6-R8 | tests/01–07, tests/setup.test.ts |
+| signed-out user is redirected; volunteer direct server call refused; supervisor approved | F6-R1, F6-R4, F6-R5, F6-R6 | manual check on the live link |
+
+## 7. Risks
+- Check the current official Supabase SSR guide before coding; library APIs may differ from older examples. In this project `proxy.ts` is the current file convention.
+- Never import the server client or `lib/db.ts` into a `"use client"` file, and never put the secret key in a `NEXT_PUBLIC_` name.
+- `proxy` runs before render; its matcher must exclude static assets, and it must let `/sign-in` and `/sign-up` through.
+- The proxy refreshes cookies, so it must write refreshed cookies back to the response or sessions will expire early.
+- Authorization always uses `getUser()`, not `getSession()`.
+- Mirror the Supabase and `SUPERVISOR_EMAILS` variables in Vercel and redeploy; keep `.env.local` out of Git.
+- Email confirmation can block bootcamp sign-ins. Turn it off for the bootcamp, or explain that users must click the confirmation link.
+- Adding a `RationDesk` method and an optional `Family` field must remain backward compatible with the tested contract.
+- A paused free project still applies in this feature; restore before testing auth on the live link.
