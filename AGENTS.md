@@ -7,7 +7,8 @@ Write rules about HOW to work. Do not write features here: features go in specs.
 
 ## 1. About the project
 <!-- 2 or 3 lines: what is this app, and who uses it? -->
-Write here
+Ration Desk is a web app for a welfare desk in Karachi that provides monthly ration to families in need.
+Volunteers use it to register families, track stock, and distribute ration; supervisors check difficult cases.
 
 ## 2. Tech and folders
 <!-- Which tools? Which folder holds what? -->
@@ -21,28 +22,34 @@ Write here
 - Check the build: `npm run build`
 
 ## 4. How we work
-<!-- The order AI must follow. Example: read the spec first, one task at a time, stop after each task. -->
-- Write here
+- Use a spec-driven workflow: document each feature and its product requirements in the spec before implementation.
+- Create a technical plan from the spec plan.md, then break the plan into ordered tasks in taks.md. Split long work into phases and mark tasks complete as they are finished.
+- For a new feature or a substantial feature change, update the spec first, then the plan and task list, before building. Minor UI or code changes may be made directly.
 
 ## 5. Code rules
-<!-- Example: keep business rules in lib/ only. Small functions. Simple names. -->
-- Write here
+
+- Use TypeScript and follow the existing Next.js App Router structure; keep pages and UI in `app/`.
+- Keep ration rules in `lib/ration-desk.ts`. Do not put React, UI, or persistence code in that file.
+- Preserve the exported names, inputs, and outputs in `lib/ration-desk.ts`; the lead's tests depend on this contract.
+- Keep functions focused and typed, and return clear error messages for failed actions.
 
 ## 6. Testing rules
-<!-- Example: every rule in the spec has a test. Never delete or skip a test to make it pass. -->
-- Write here
+- Use Vitest and put tests in `tests/*.test.ts`.
+- Add focused tests for the requirements and behavior changed, including relevant invalid inputs and edge cases.
+- Keep `tests/setup.test.ts`; do not delete or weaken tests to make a change pass.
+- Run `npm test` after code changes and fix failures before considering the task complete.
 
 ## 7. Git rules
-<!-- Example: one branch per feature. Never push straight to main. Commit message style. -->
-- Write here
+- Use a separate branch for each feature or task; do not push directly to `main`.
+- Keep commits focused and use short, descriptive commit messages and ask before commit if yes so do other i will commit and push myself.
 
 ## 8. Safety and data
-<!-- Example: made-up data only. Never show a full CNIC. Ask before installing a package or deleting a file. -->
-- Write here
+- Use only made-up names, CNICs, and phone numbers; never use real people's details.
+- Never display a full CNIC; mask its middle digits in the UI.
+- Do not commit secrets. Ask before installing packages or deleting files.
 
 ## 9. A task is done when
-<!-- Your checklist. Example: tests pass, build passes, tasks.md ticked. -->
-- Write here
+- Mark a task complete in the task list only after `npm test` and `npm run build` both pass.
 
 ## 10. Function names (do not change)
 The lead's tests use these. They are written in `lib/ration-desk.ts`.
