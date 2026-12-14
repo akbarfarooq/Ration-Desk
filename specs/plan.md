@@ -5,16 +5,18 @@
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 
 ## 1. Approach
-Put all decision and validation rules in `lib/ration-desk.ts` as pure functions with no React, DOM or storage code. Keep the exact exported names and signatures already in that file, because the lead's tests call them. Implement the Feature 1 slice of `createRationDesk` (`registerFamily`, `getFamily`, `getData`) and the `maskCnic` function; leave the stock, distribution and report methods as empty placeholders with the correct return shapes until Features 2–4. Write the Vitest tests for every acceptance criterion first, then build the rules until all tests pass. Finally add a client-side form page that calls the rules and saves the desk data in the browser.
+Put all decision and validation rules in `lib/ration-desk.ts` as pure functions with no React, DOM or storage code. Keep the exact exported names and signatures already in that file, because the lead's tests call them. Implement the Feature 1 slice of `createRationDesk` (`registerFamily`, `getFamily`, `getData`) and the `maskCnic` function; leave the stock, distribution and report methods as empty placeholders with the correct return shapes until Features 2–4. Keep input shaping separate from the rules: pure helpers in `lib/input-format.ts` turn typed characters into the phone and CNIC strings the rules expect, and the members field uses a fixed dropdown. Write the Vitest tests for every acceptance criterion and every input-shaping rule first, then build the helpers and rules until all tests pass. Finally add a client-side form page that uses those helpers, calls the rules and saves the desk data in the browser.
 
 ## 2. Files
 | File | New or changed | What it does |
 |---|---|---|
 | lib/ration-desk.ts | changed | Implement `maskCnic`, validation helpers, status decision, and the Feature 1 methods of `createRationDesk`. Keep every exported name, input and output unchanged. |
 | lib/desk-storage.ts | new | Two small helpers to read and write the desk data in `localStorage` (key `ration-desk:v1`). Guarded so it is safe during server rendering. No rules in this file. |
+| lib/input-format.ts | new | Pure input-shaping helpers: keep only phone digits up to 11, and insert the two CNIC dashes after 5 and 12 digits. No ration rules, no React. |
 | tests/01-families.test.ts | new | Tests for R1–R10 acceptance criteria and the edge cases from the spec. |
+| tests/02-input-format.test.ts | new | Tests for R11–R13 input shaping: no dashes or symbols in phone, 11-digit limit, automatic CNIC dashes, 13-digit limit. |
 | app/page.tsx | changed | Server-rendered page shell with the Ration Desk heading and the families panel. |
-| app/components/families-panel.tsx | new | `"use client"` panel: registration form, error message, family list with masked CNICs and status badges. Loads and saves data via `lib/desk-storage.ts`. |
+| app/components/families-panel.tsx | new | `"use client"` panel: registration form with the constrained phone, members and CNIC fields, error message, family list with masked CNICs and status badges. Loads and saves data via `lib/desk-storage.ts`. |
 | app/globals.css | changed | Minimal styling for the form, messages and family list. |
 | tests/setup.test.ts | unchanged | Keep it exactly as it is. |
 
@@ -37,11 +39,13 @@ Internal state kept by a desk, returned from `getData()` and accepted again by `
 - `DeskData` stays exported as `unknown`; an internal, typed `DeskState` is used inside `lib/ration-desk.ts` and validated when data is loaded, so the public signature does not change.
 
 ## 4. Functions
-Only `maskCnic` and `createRationDesk` are exported (as today). The helpers below are private to `lib/ration-desk.ts`.
+Only `maskCnic` and `createRationDesk` are exported from `lib/ration-desk.ts` (as today); the helpers listed under them are private to that file. The two input helpers live in `lib/input-format.ts` and are exported from that file only.
 
 | Function | Input | Output | Rules |
 |---|---|---|---|
 | `maskCnic(cnic)` | CNIC string | `42101-*******-1` (7 middle digits replaced by 7 asterisks) | R9 |
+| `formatPhoneInput(typed)` | raw text typed into the phone field | digits only, no dashes or symbols, at most 11 digits | R11 |
+| `formatCnicInput(typed)` | raw text typed into the CNIC field | digits grouped 5-7-1 with a dash inserted after the 5th and 12th digits, at most 13 digits | R13 |
 | `isValidName(name)` | name string | boolean: only letters and spaces, at least 3 letters | R1 |
 | `isValidCnic(cnic)` | CNIC string | boolean: `5 digits - 7 digits - 1 digit` | R2 |
 | `isValidPhone(phone)` | phone string | boolean: exactly 11 digits, starts with `03` | R3 |
@@ -56,11 +60,17 @@ Only `maskCnic` and `createRationDesk` are exported (as today). The helpers belo
 - `getFamily` looks up by exact CNIC and returns the stored family or `undefined`.
 - `getData` returns a copy of the current state so callers cannot mutate the desk's data directly.
 - Each desk keeps its own state; two desks never share families.
+- The members field is a dropdown with only the values 1 to 20, so a value above 20 cannot be entered at all (R12). It is converted to a number before `registerFamily` is called.
+- Phone and CNIC values stay strings so leading zeros are preserved; only the input helpers change what the volunteer can type before `registerFamily` receives it.
 
 ## 5. Screens
 A single page at `/`:
 - A heading and a short explanation of the desk.
-- A registration form with fields for name, CNIC, phone, area (a fixed list from `AREAS`), members and income. Members and income are numeric inputs; the client converts them to numbers before calling `registerFamily`.
+- A registration form with fields for name, CNIC, phone, area (a fixed list from `AREAS`), members and income.
+  - **Phone:** digits only, no dashes; `inputMode` is numeric and entry stops at 11 characters. Every change is passed through `formatPhoneInput` before it is stored in form state.
+  - **Members:** a dropdown containing only 1 to 20; nothing higher can be chosen.
+  - **CNIC:** digits only with dashes added automatically — after the first 5 digits and again after the next 7 digits, just before the final digit. Every change is passed through `formatCnicInput`; entry stops at 13 digits.
+  - Income is a numeric input; the client converts members and income to numbers before calling `registerFamily`.
 - A **Register family** button. On success the form clears, a success message shows the eligibility result in plain words (`eligible`, `review` — send to a supervisor, `not eligible`), and the family is added to the list. On failure a clear error message is shown and nothing is added.
 - A list of registered families showing name, masked CNIC, phone, area, members, income and status. The full CNIC is never rendered.
 - Data is loaded from `localStorage` after the component mounts (in `useEffect`) to avoid a server/client hydration mismatch, and saved after every successful registration.
@@ -93,7 +103,11 @@ A single page at `/`:
 | income 39000 / 3 members is not eligible | R8-d | tests/01-families.test.ts |
 | CNIC is masked with 7 asterisks | R9-a | tests/01-families.test.ts |
 | one bad field saves nothing and shows a message | R10-a | tests/01-families.test.ts |
-| edge cases: empty name, spaces, spaced CNIC, duplicate with other details, income 8000 / 12001 / 0, wrong-case area | section 5 of the spec | tests/01-families.test.ts |
+| phone keeps digits only and stops at 11 | R11-a, R11-b | tests/02-input-format.test.ts |
+| members choices are exactly 1 to 20 | R12-a, R12-b | tests/02-input-format.test.ts |
+| CNIC gets a dash after 5 digits and after 12 digits | R13-a, R13-b | tests/02-input-format.test.ts |
+| CNIC stops at 13 digits | R13-c | tests/02-input-format.test.ts |
+| edge cases: empty name, spaces, spaced CNIC, duplicate with other details, income 8000 / 12001 / 0, wrong-case area, pasted CNIC without dashes, phone with a dash | section 5 of the spec | tests/01-families.test.ts, tests/02-input-format.test.ts |
 | two desks do not share families | contract in lib/ration-desk.ts | tests/01-families.test.ts |
 | saved data loads back with the same families | contract in lib/ration-desk.ts | tests/01-families.test.ts |
 
@@ -104,3 +118,7 @@ A single page at `/`:
 - The status comparison uses exact division with no rounding; test the 8000 and 12000 boundaries explicitly (8000 eligible, 12000 review, 12001 not eligible).
 - Do not trim or reformat CNIC, phone, area or number strings inside the rules — the spec requires exact formats. Only the area list from `AREAS` is used for the dropdown.
 - Next.js 16 uses Turbopack by default and has removed `next lint`; do not add custom webpack config or deprecated APIs. The form uses `"use client"` with React state — no server actions or route handlers are needed for this feature.
+- Phone and CNIC must remain strings: converting them to numbers would drop a leading zero and break R2/R3. The input helpers must preserve order and leading zeros.
+- Auto-inserted dashes must not be counted as digits. `formatCnicInput` should work from the digits only, so pasting a formatted or unformatted CNIC and deleting characters both behave predictably; the same idea applies to a phone pasted with dashes.
+- The 11-digit phone limit and 13-digit CNIC limit are input constraints only. The rules in `lib/ration-desk.ts` still validate the final strings, so a corrupt saved value cannot slip through.
+- Do not move the input helpers into `lib/ration-desk.ts`; that file must stay free of UI formatting concerns.

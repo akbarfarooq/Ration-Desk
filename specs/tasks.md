@@ -14,4 +14,7 @@
 - [x] 8 (R9): Build `maskCnic` | Files: lib/ration-desk.ts | Done when: task 5 test passes
 - [x] 9 (R8, R10): Build the registration form and success/error messages — numeric fields converted before calling `registerFamily`, eligibility result shown in plain words, form cleared on success | Files: app/page.tsx, app/components/families-panel.tsx, app/globals.css | Done when: a family can be registered by hand, the result appears, and a bad entry shows a message without adding a family
 - [x] 10 (R9): Build the family list and browser storage — masked CNIC only, data saved after success and loaded after mount | Files: app/components/families-panel.tsx, lib/desk-storage.ts | Done when: no full CNIC appears on the page and the family list survives a refresh
-- [x] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
+- [ ] 11 (R11, R13): Write tests for input shaping — phone digits only with an 11-digit stop, CNIC dashes after 5 and 12 digits with a 13-digit stop | Files: tests/02-input-format.test.ts | Done when: the new tests run and fail
+- [ ] 12 (R11, R13): Build `formatPhoneInput` and `formatCnicInput` as pure helpers | Files: lib/input-format.ts | Done when: task 11 tests pass
+- [ ] 13 (R11, R12, R13): Update the form fields — phone accepts digits only and stops at 11, members is a dropdown of 1 to 20, CNIC inserts dashes automatically after 5 and 12 digits | Files: app/components/families-panel.tsx | Done when: typing behaves as the spec says and the formatted strings are passed to `registerFamily`
+- [ ] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
