@@ -3,7 +3,7 @@
 - Feature: 01 Families (Feature 1 of 4)
 - Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
-<!-- This file holds all features. Features 2 to 4 will be appended below after Feature 1 is checked. -->
+<!-- This file holds all features. Features 2 to 6 are appended below. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
@@ -288,3 +288,143 @@ Volunteers and supervisors need a reliable summary of the welfare desk's work fo
 ## 8. Change log
 - v1 (2026-12-14): Drafted Feature 04 from client brief rules R22-R26; recorded the not-served report population as an open question.
 - v2 (2026-12-14): Recorded that the not-served list uses each registered family's current eligibility status.
+
+
+# Spec: 05 Database
+
+- Feature: 05 Database (Feature 5 of 6)
+- Status: Draft
+<!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+<!-- F5- prefix is used because Features 1 to 4 already define R1–R13, F2-, F3- and F4- rules in this same file. -->
+
+> A spec says WHAT and WHY. Do not write code, file names or libraries here.
+
+## 1. Goal
+Families, stock and ration records live in one shared database instead of in each browser, so that two laptops opening the live link see the same data and no record is lost when a browser is cleared. Only server-side code may reach the database, and the existing ration rules stay unchanged and testable without it.
+
+## 2. User stories
+- As a volunteer on one laptop, I want the families and stock I enter to appear on a second laptop, so that the desk can be used from more than one device.
+- As a volunteer, I want my records to survive clearing the browser's data, so that a lost or replaced browser does not lose the desk's work.
+- As a volunteer, I want the app to keep the same rules and screen behaviour, so that moving the data does not change how I register families, add stock or issue ration.
+- As a supervisor, I want the database to be readable only by the server, so that nobody can bypass the app and read family details directly.
+
+## 3. Rules
+- F5-R1: All desk data — families, stock quantities, ration distributions and the last slip number — is saved in a shared database, not in any single browser. Two devices opening the live link see the same data.
+- F5-R2: Data stays after the browser's stored data is cleared. The browser is no longer the source of truth for the desk.
+- F5-R3: Each kind of data has its own table in the database: families, stock, ration distributions and the last slip number. They are not stored together as one big text field.
+- F5-R4: Only server-side code reads or writes the database. Direct reads from a browser are blocked by row-level security with no policies, and the secret database credential is never sent to a browser.
+- F5-R5: The SQL that creates the tables is kept in the repository, so the table structure can be recreated.
+- F5-R6: All ration rules remain together in the existing rules module. Database access lives in a separate server-only module. No rule logic moves into the database code.
+- F5-R7: The rules stay pure and need no database to test. Every existing test and every hidden test still passes, and the build succeeds.
+
+## 4. Acceptance criteria
+- F5-R1-a: Given a family registered on one laptop, when the live link is opened on a second laptop, then that family is shown there too.
+- F5-R1-b: Given stock added on one device, when the stock page is opened on another device, then the updated quantities are shown.
+- F5-R2-a: Given the browser's stored data has been cleared, when the app is opened again, then families, stock, ration history and the last slip number are still present.
+- F5-R3-a: Given the database tables, when they are inspected, then families, stock, ration distributions and the last slip number each have a separate table rather than one text field.
+- F5-R4-a: Given the database tables, when a browser tries to read them directly, then the read is refused because row-level security is on and no policies allow it.
+- F5-R4-b: Given a loaded page, when its code and settings are inspected, then no secret database credential is exposed to the browser.
+- F5-R5-a: Given a fresh database, when the schema SQL from the repository is run, then all required tables are created.
+- F5-R6-a: Given the rules module, when its tests run, then they pass without any database connection.
+- F5-R7-a: Given the full test suite including the hidden tests, when the project is tested and built, then every check passes.
+
+## 5. Edge cases
+- A brand-new database has no families, zero stock, no distributions and no slip number yet; the app still opens normally.
+- The database service may pause when unused; after it is restored, the first request may be slow but the data is unchanged.
+- Older key names (anon / service_role) work the same as the newer names; the secret key is still treated as server-only.
+- Two devices may be open at the same time; both show the same stored data rather than separate browser copies.
+- A failed save must not leave a half-written record. Invalid data is still refused by the rules before anything is stored, as in R10.
+
+## 6. Not included
+- Changing any of the ration rules from Features 1 to 4.
+- Reading or writing the database directly from the browser.
+- Hosting a separate backend service; the database is provided by the chosen service.
+- Login and roles, which are covered by Feature 6 and require this feature first.
+
+## 7. Questions and client answers
+| Question | Client's answer |
+|---|---|
+| Should both the database feature and the login/roles feature be documented in this spec now? | Yes, both, in order. |
+| Should the new features be appended to this single spec file or placed in per-feature folders? | Append to this single spec file, continuing the existing pattern. |
+| What rule-ID prefix should the new features use? | F5- for the database feature and F6- for login and roles. |
+| Which database plan and region should be used? | Free plan, in a region near Pakistan (for example Singapore). |
+| How should browser access to the tables be handled? | Row-level security on every table with no policies; the secret key stays server-side and only server code reaches the tables. |
+| What happens to data already stored in a browser before this change? | Open — not specified in the change card; the database may start empty. |
+
+## 8. Change log
+- v1 (2026-12-14): Drafted Feature 5 from the Level 2 change card; recorded the client's decisions on scope, spec location, rule IDs and the database/security setup.
+
+
+# Spec: 06 Login and roles
+
+- Feature: 06 Login and roles (Feature 6 of 6)
+- Status: Draft
+- Needs: Feature 5 (Database) first.
+<!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
+
+> A spec says WHAT and WHY. Do not write code, file names or libraries here.
+
+## 1. Goal
+Only signed-in people can use the desk, and only a supervisor can approve a family in review or any action that the client marks as needing a supervisor. The server must enforce the role, not just hide buttons, and signed-in people can see who they are.
+
+## 2. User stories
+- As a volunteer, I want to sign in with my email and password, so that only desk members use the app.
+- As a supervisor, I want to approve a review family so that it becomes eligible, with a record of who approved it.
+- As a supervisor, I want to approve actions the client marks as needing a supervisor, with my own name recorded as the approver.
+- As a volunteer, I want to be refused if I try to approve something, so that I cannot give ration without permission.
+- As any signed-in user, I want the page to show who I am, so that I know which account is active.
+
+## 3. Rules
+- F6-R1: Only signed-in users may use the app. Every page except sign-in and sign-up requires a signed-in user; a signed-out user is sent to sign-in.
+- F6-R2: Users sign up, sign in and sign out with email and password.
+- F6-R3: There are two roles: supervisor and volunteer. A user whose email is listed in the configured supervisor list is a supervisor; everyone else is a volunteer.
+- F6-R4: Only a supervisor may approve a family in `review`. Approval changes its status to `eligible` and records who approved it.
+- F6-R5: Only a supervisor may approve any action that the client marks as needing supervisor approval. The supervisor's own name is recorded as the approver.
+- F6-R6: The server refuses approval attempts from volunteers even if the button is hidden or the server action is called directly. The server verifies the signed-in user rather than trusting a cookie value without checking it.
+- F6-R7: A page shows who is signed in.
+- F6-R8: The role decision is a small function testable without a database or login, and the family-approval rules are tested the same way.
+
+## 4. Acceptance criteria
+- F6-R1-a: Given a signed-out user, when they open any page other than sign-in or sign-up, then they are sent to sign-in.
+- F6-R1-b: Given a signed-in user, when they open a page, then the page is shown.
+- F6-R2-a: Given a new email and password, when the user signs up and signs in, then they can use the app. For the bootcamp, sign-in works without first confirming an email; if confirmation is enabled, the user must confirm before signing in.
+- F6-R2-b: Given a signed-in user, when they sign out, then protected pages send them to sign-in.
+- F6-R3-a: Given a supervisor email is in the configured list, when that user signs in, then they have the supervisor role.
+- F6-R3-b: Given an email that is not in the list, when that user signs in, then they have the volunteer role.
+- F6-R4-a: Given a family with status `review`, when a supervisor approves it, then its status becomes `eligible` and the supervisor's identity is stored with it.
+- F6-R4-b: Given a family with status `review`, when a volunteer tries to approve it through the page or by calling the server directly, then it is refused, stays in `review`, and no approver is recorded.
+- F6-R5-a: Given an action the client marks as needing a supervisor, when a supervisor approves it, then it is approved and the supervisor's name is recorded.
+- F6-R5-b: Given the same action, when a volunteer tries to approve it, then the approval is refused.
+- F6-R6-a: Given a request carrying an unverified session value, when it asks the server to approve, then the server refuses because it verifies the signed-in user.
+- F6-R7-a: Given a signed-in user, when a page is displayed, then their identity is shown on the page.
+- F6-R8-a: Given the role-check function, when it is given a supervisor email and a non-supervisor email, then it returns the correct role decision without a database or login.
+- F6-R8-b: Given the family-approval rules, when their tests run, then they pass without a database or login.
+
+## 5. Edge cases
+- An empty supervisor list means nobody is a supervisor, so no approvals are possible.
+- A volunteer cannot approve just by hiding the UI; a direct server call is still refused.
+- An email outside the supervisor list is treated as a volunteer even if it looks similar to a listed email.
+- A signed-out user who knows a protected page address is still redirected to sign-in.
+- A review family that a volunteer tried to approve keeps its status and has no approver recorded.
+- If email confirmation is turned on, a newly signed-up user cannot sign in until the link in their email is used; the live site's address must be configured so those links work.
+- The specific actions that need supervisor approval are introduced by later client changes; this feature defines only that a supervisor must approve them and be recorded.
+
+## 6. Not included
+- Password reset, changing email, or deleting accounts.
+- Sign-in with social accounts or other providers beyond email and password.
+- Changing roles or the supervisor list from inside the app.
+- Letting a volunteer approve any action, even with a supervisor's permission.
+- Defining the full workflow for every future supervisor-only action beyond the general rule in F6-R5.
+
+## 7. Questions and client answers
+| Question | Client's answer |
+|---|---|
+| Should a review family move straight to eligible on approval? | Yes, and the approver is kept. |
+| How is a supervisor identified? | By email address in the configured supervisor list; everyone else is a volunteer. |
+| Must the server enforce the role, or is hiding the button enough? | The server must refuse a volunteer; hiding a button is not security. |
+| Can new users sign in without confirming their email? | For the bootcamp, email confirmation may be turned off; if left on, they must confirm first. |
+| Should the role and approval rules need a database or login to test? | No. They are tested as pure rules. |
+| What other actions need supervisor approval? | Defined by later client changes; the supervisor's own name is used when approving them. |
+
+## 8. Change log
+- v1 (2026-12-14): Drafted Feature 6 from the Level 3 change card; recorded that it depends on the database feature and captured the client's decisions on roles, server enforcement and testing.
